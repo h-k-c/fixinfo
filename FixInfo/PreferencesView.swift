@@ -1,0 +1,651 @@
+import SwiftUI
+import AppKit
+import ServiceManagement
+
+// MARK: - 视觉样式常量
+enum UIConstants {
+    static let labelWidth: CGFloat = 80
+    static let cornerRadius: CGFloat = 10
+    static let accentGreyGreen = Color(red: 0.45, green: 0.55, blue: 0.52)
+}
+
+// MARK: - 保存状态
+private enum SaveState: Equatable { case idle, saved }
+
+// MARK: - 连接测试状态
+private enum TestState: Equatable {
+    case idle, testing, success, failure(String)
+    static func == (lhs: TestState, rhs: TestState) -> Bool {
+        switch (lhs, rhs) {
+        case (.idle, .idle), (.testing, .testing), (.success, .success): return true
+        case (.failure(let a), .failure(let b)): return a == b
+        default: return false
+        }
+    }
+}
+
+// MARK: - 磨砂玻璃背景
+struct VisualEffectView: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow; v.blendingMode = .withinWindow; v.state = .active
+        return v
+    }
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+}
+
+struct PreferencesView: View {
+    // API
+    @State private var apiKey: String = SettingsManager.shared.apiKey
+    @State private var baseURL: String = SettingsManager.shared.baseURL
+    @State private var model: String = SettingsManager.shared.model
+    @State private var selectedProvider: APIProvider = SettingsManager.shared.provider
+    // Hotkeys
+    @State private var fixHotkey: String = SettingsManager.shared.fixHotkey
+    @State private var polishHotkey: String = SettingsManager.shared.polishHotkey
+    // Prompts
+    @State private var fixPrompt: String = PromptManager.shared.fixPrompt
+    @State private var polishPrompt: String = PromptManager.shared.polishPrompt
+    // UI state
+    @State private var isRecordingFix = false
+    @State private var isRecordingPolish = false
+    @State private var selectedTab = 0
+    @State private var launchAtLogin: Bool = SettingsManager.shared.launchAtLogin
+    @State private var saveState: SaveState = .idle
+    @State private var isDirty = false
+    @State private var testState: TestState = .idle
+    @State private var hotkeyConflict: String? = nil
+
+    var body: some View {
+        ZStack {
+            Color(red: 0.93, green: 0.95, blue: 0.94).edgesIgnoringSafeArea(.all)
+
+            VStack(spacing: 0) {
+                // ── Tab 导航 ──
+                HStack(spacing: 2) {
+                    TabButton(title: "API",     icon: "network",     isSelected: selectedTab == 0) { selectedTab = 0 }
+                    TabButton(title: "Hotkeys", icon: "command",     isSelected: selectedTab == 1) { selectedTab = 1 }
+                    TabButton(title: "Prompts", icon: "text.bubble", isSelected: selectedTab == 2) { selectedTab = 2 }
+                }
+                .padding(5)
+                .background(Color.black.opacity(0.06))
+                .cornerRadius(12)
+                .padding(.top, 24)
+                .padding(.horizontal, 24)
+
+                // ── 内容区 ──
+                Group {
+                    if selectedTab == 0      { apiTab }
+                    else if selectedTab == 1 { hotkeyTab }
+                    else                     { promptTab }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .padding(.top, 8)
+
+                // ── 底部保存栏（Hotkeys Tab 不需要）──
+                if selectedTab != 1 {
+                    HStack {
+                        if isDirty {
+                            HStack(spacing: 4) {
+                                Circle().fill(Color.orange.opacity(0.7)).frame(width: 5, height: 5)
+                                Text("有未保存的更改").font(.system(size: 11)).foregroundColor(.secondary)
+                            }
+                            .transition(.opacity.combined(with: .move(edge: .leading)))
+                        }
+                        Spacer()
+                        saveButton
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 18)
+                    .padding(.top, 6)
+                    .animation(.easeInOut(duration: 0.2), value: isDirty)
+                }
+            }
+        }
+        .frame(width: 480, height: 490)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
+    }
+
+    // MARK: - 保存按钮
+
+    @ViewBuilder
+    private var saveButton: some View {
+        Button(action: saveSettings) {
+            HStack(spacing: 5) {
+                if saveState == .saved {
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
+                    Text("已保存").font(.system(size: 13, weight: .medium))
+                } else {
+                    Image(systemName: "square.and.arrow.down").font(.system(size: 11))
+                    Text("保存").font(.system(size: 13, weight: .medium))
+                }
+            }
+            .foregroundColor(saveState == .saved ? UIConstants.accentGreyGreen : .white)
+            .padding(.horizontal, 18).padding(.vertical, 7)
+            .background(
+                saveState == .saved
+                    ? UIConstants.accentGreyGreen.opacity(0.12)
+                    : (isDirty ? UIConstants.accentGreyGreen : UIConstants.accentGreyGreen.opacity(0.5))
+            )
+            .cornerRadius(8)
+            .overlay(RoundedRectangle(cornerRadius: 8)
+                .stroke(saveState == .saved ? UIConstants.accentGreyGreen.opacity(0.4) : Color.clear, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .animation(.easeInOut(duration: 0.2), value: saveState)
+        .animation(.easeInOut(duration: 0.2), value: isDirty)
+    }
+
+    // MARK: - 统一保存逻辑
+
+    private func saveSettings() {
+        SettingsManager.shared.saveConfig(model: model, baseURL: baseURL, for: selectedProvider)
+        SettingsManager.shared.provider = selectedProvider
+        SettingsManager.shared.apiKey   = apiKey
+        SettingsManager.shared.baseURL  = baseURL
+        SettingsManager.shared.model    = model
+        PromptManager.shared.fixPrompt    = fixPrompt
+        PromptManager.shared.polishPrompt = polishPrompt
+        isDirty = false
+        withAnimation { saveState = .saved }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            withAnimation { saveState = .idle }
+        }
+    }
+
+    // MARK: - API Tab
+
+    private var apiTab: some View {
+        VStack(spacing: 8) {
+            VStack(spacing: 0) {
+                FieldRow(label: "Provider") {
+                    HStack(spacing: 8) {
+                        Picker("", selection: $selectedProvider) {
+                            ForEach(APIProvider.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .labelsHidden().frame(width: 160)
+                        .onChange(of: selectedProvider) { oldValue, newValue in
+                            SettingsManager.shared.saveConfig(model: model, baseURL: baseURL, for: oldValue)
+                            if let saved = SettingsManager.shared.savedConfig(for: newValue) {
+                                model = saved.model; baseURL = saved.baseURL
+                            } else {
+                                model = newValue.defaultModel; baseURL = newValue.baseURL
+                            }
+                            testState = .idle
+                            isDirty = true
+                        }
+                        if selectedProvider.isLocal {
+                            Text("LOCAL")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundColor(UIConstants.accentGreyGreen)
+                                .padding(.horizontal, 5).padding(.vertical, 2)
+                                .background(UIConstants.accentGreyGreen.opacity(0.12))
+                                .cornerRadius(4)
+                        }
+                    }
+                }
+
+                if selectedProvider.requiresAPIKey {
+                    Divider().padding(.leading, 100)
+                    FieldRow(label: "API Key") {
+                        SecureField("必填", text: $apiKey)
+                            .textFieldStyle(.plain)
+                            .onChange(of: apiKey) { _, _ in isDirty = true; testState = .idle }
+                    }
+                }
+
+                Divider().padding(.leading, 100)
+                FieldRow(label: "Base URL") {
+                    TextField("Endpoint", text: $baseURL)
+                        .textFieldStyle(.plain)
+                        .onChange(of: baseURL) { _, _ in isDirty = true; testState = .idle }
+                }
+
+                Divider().padding(.leading, 100)
+                FieldRow(label: "Model") {
+                    TextField("模型名称", text: $model)
+                        .textFieldStyle(.plain)
+                        .onChange(of: model) { _, _ in isDirty = true; testState = .idle }
+                }
+
+                Divider().padding(.leading, 100)
+                FieldRow(label: "Launch") {
+                    Toggle("开机自启", isOn: $launchAtLogin)
+                        .toggleStyle(.switch)
+                        .onChange(of: launchAtLogin) { _, n in AppDelegate.setLaunchAtLogin(n) }
+                }
+
+                Divider().padding(.leading, 100)
+                // 连接测试行（嵌入卡片，与其他字段对齐）
+                HStack(spacing: 12) {
+                    Button(action: runConnectionTest) {
+                        HStack(spacing: 5) {
+                            if testState == .testing {
+                                ProgressView().scaleEffect(0.72).frame(width: 12, height: 12)
+                            } else {
+                                Image(systemName: "antenna.radiowaves.left.and.right")
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                            Text(testState == .testing ? "测试中…" : "测试连接")
+                                .font(.system(size: 12, weight: .medium))
+                        }
+                        .foregroundColor(testButtonForeground)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(testButtonBackground)
+                        .cornerRadius(7)
+                        .overlay(RoundedRectangle(cornerRadius: 7)
+                            .stroke(testButtonBorder, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(testState == .testing)
+
+                    switch testState {
+                    case .success:
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 13)).foregroundColor(.green)
+                            Text("连接成功")
+                                .font(.system(size: 12, weight: .medium)).foregroundColor(.green)
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    case .failure(let msg):
+                        HStack(alignment: .top, spacing: 4) {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 13)).foregroundColor(.red)
+                                .padding(.top, 1)
+                            Text(msg)
+                                .font(.system(size: 11))
+                                .foregroundColor(.red.opacity(0.85))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .transition(.opacity.combined(with: .scale(scale: 0.9)))
+                    default:
+                        EmptyView()
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .frame(minHeight: 44)
+                .animation(.spring(response: 0.3, dampingFraction: 0.8), value: testState)
+            }
+            .background(Color.white.opacity(0.7))
+            .cornerRadius(12)
+            .padding(.horizontal, 24)
+            .padding(.top, 8)
+
+            // Provider 提示 + 恢复默认配置
+            HStack(alignment: .top, spacing: 6) {
+                if !selectedProvider.hint.isEmpty {
+                    Image(systemName: selectedProvider.isLocal ? "laptopcomputer" : "info.circle")
+                        .font(.system(size: 11)).foregroundColor(UIConstants.accentGreyGreen)
+                    Text(selectedProvider.hint).font(.system(size: 11)).foregroundColor(.secondary)
+                }
+                Spacer()
+                let isModified = model != selectedProvider.defaultModel
+                    || (!selectedProvider.isLocal && !selectedProvider.baseURL.isEmpty && baseURL != selectedProvider.baseURL)
+                if isModified {
+                    Button(action: {
+                        withAnimation(.spring(response: 0.25)) {
+                            model   = selectedProvider.defaultModel
+                            baseURL = selectedProvider.baseURL
+                        }
+                        isDirty = true
+                        testState = .idle
+                    }) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.counterclockwise")
+                                .font(.system(size: 10, weight: .medium))
+                            Text("恢复默认配置")
+                                .font(.system(size: 11))
+                        }
+                        .foregroundColor(UIConstants.accentGreyGreen)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(UIConstants.accentGreyGreen.opacity(0.08))
+                        .cornerRadius(5)
+                        .overlay(RoundedRectangle(cornerRadius: 5)
+                            .stroke(UIConstants.accentGreyGreen.opacity(0.25), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
+                }
+            }
+            .animation(.spring(response: 0.25), value: model)
+            .animation(.spring(response: 0.25), value: baseURL)
+            .padding(.horizontal, 30)
+        }
+    }
+
+    private var testButtonForeground: Color {
+        switch testState {
+        case .success: return .green
+        case .failure: return .red
+        default:       return UIConstants.accentGreyGreen
+        }
+    }
+    private var testButtonBackground: Color {
+        switch testState {
+        case .success: return Color.green.opacity(0.08)
+        case .failure: return Color.red.opacity(0.06)
+        default:       return UIConstants.accentGreyGreen.opacity(0.08)
+        }
+    }
+    private var testButtonBorder: Color {
+        switch testState {
+        case .success: return Color.green.opacity(0.4)
+        case .failure: return Color.red.opacity(0.3)
+        default:       return UIConstants.accentGreyGreen.opacity(0.35)
+        }
+    }
+
+    private func runConnectionTest() {
+        testState = .testing
+        APIClient.shared.testConnection(
+            provider: selectedProvider,
+            baseURL: baseURL,
+            apiKey: apiKey,
+            model: model
+        ) { result in
+            withAnimation {
+                switch result {
+                case .success:       testState = .success
+                case .failure(let e): testState = .failure(e.localizedDescription)
+                }
+            }
+        }
+    }
+
+    // MARK: - Hotkey Tab
+
+    private var hotkeyTab: some View {
+        VStack(spacing: 8) {
+            VStack(spacing: 0) {
+                FieldRow(label: "Fix") {
+                    HotkeyRecorderView(hotkey: $fixHotkey, isRecording: $isRecordingFix) { newHotkey in
+                        if newHotkey == polishHotkey {
+                            fixHotkey = SettingsManager.shared.fixHotkey   // 还原
+                            hotkeyConflict = "Fix 与 Polish 快捷键不能相同，已还原"
+                        } else {
+                            hotkeyConflict = nil
+                            SettingsManager.shared.fixHotkey = newHotkey
+                        }
+                    }
+                }
+                Divider().padding(.leading, 100)
+                FieldRow(label: "Polish") {
+                    HotkeyRecorderView(hotkey: $polishHotkey, isRecording: $isRecordingPolish) { newHotkey in
+                        if newHotkey == fixHotkey {
+                            polishHotkey = SettingsManager.shared.polishHotkey  // 还原
+                            hotkeyConflict = "Fix 与 Polish 快捷键不能相同，已还原"
+                        } else {
+                            hotkeyConflict = nil
+                            SettingsManager.shared.polishHotkey = newHotkey
+                        }
+                    }
+                }
+            }
+            .background(Color.white.opacity(0.7))
+            .cornerRadius(12)
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+
+            // 冲突提示
+            if let conflict = hotkeyConflict {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 11)).foregroundColor(.orange)
+                    Text(conflict).font(.system(size: 11)).foregroundColor(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 30)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: hotkeyConflict)
+    }
+
+    // MARK: - Prompt Tab
+
+    private var promptTab: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+                PromptEditor(label: "Fix Prompt", icon: "checkmark.circle",
+                             description: "修正语法、拼写、标点，中英混合自动翻译",
+                             text: $fixPrompt, onChange: { isDirty = true })
+
+                PromptEditor(label: "Polish Prompt", icon: "sparkles",
+                             description: "在保留原意的基础上润色，使表达更地道",
+                             text: $polishPrompt, onChange: { isDirty = true })
+
+                Button(action: {
+                    PromptManager.shared.resetToDefaults()
+                    fixPrompt    = PromptManager.shared.fixPrompt
+                    polishPrompt = PromptManager.shared.polishPrompt
+                    isDirty = false
+                }) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.counterclockwise").font(.system(size: 11))
+                        Text("恢复默认提示词").font(.system(size: 12))
+                    }
+                    .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 16)
+            .padding(.bottom, 8)
+        }
+    }
+}
+
+// MARK: - FieldRow
+
+struct FieldRow<Content: View>: View {
+    let label: String
+    let content: Content
+    init(label: String, @ViewBuilder content: () -> Content) {
+        self.label = label; self.content = content()
+    }
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(label).font(.system(size: 13)).foregroundColor(.secondary)
+                .frame(width: 90, alignment: .trailing).padding(.trailing, 16)
+            content
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+    }
+}
+
+// MARK: - TabButton
+
+struct TabButton: View {
+    let title: String
+    let icon: String
+    let isSelected: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 11))
+                Text(title).font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 7)
+            .background(isSelected ? UIConstants.accentGreyGreen : Color.clear)
+            .foregroundColor(isSelected ? .white : .primary.opacity(0.6))
+            .cornerRadius(8)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - PromptEditor
+
+struct PromptEditor: View {
+    let label: String
+    let icon: String
+    let description: String
+    @Binding var text: String
+    var onChange: (() -> Void)? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(UIConstants.accentGreyGreen)
+                Text(label).font(.system(size: 12, weight: .semibold)).foregroundColor(.primary.opacity(0.8))
+                Spacer()
+                Text("\(text.count) 字符").font(.system(size: 10)).foregroundColor(.secondary.opacity(0.6))
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 3)
+
+            Text(description).font(.system(size: 10)).foregroundColor(.secondary.opacity(0.65))
+                .padding(.horizontal, 12).padding(.bottom, 8)
+
+            Divider()
+
+            TextEditor(text: $text)
+                .font(.system(size: 12, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .frame(height: 96)
+                .onChange(of: text) { _, _ in onChange?() }
+        }
+        .background(Color.white.opacity(0.7))
+        .cornerRadius(10)
+    }
+}
+
+// MARK: - HotkeyRecorderView
+
+struct HotkeyRecorderView: View {
+    @Binding var hotkey: String
+    @Binding var isRecording: Bool
+    var onRecorded: (String) -> Void
+    @State private var eventMonitor: Any?
+    @State private var invalidAttempt = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                // 只读展示区
+                Text(hotkey)
+                    .font(.system(.body, design: .monospaced))
+                    .foregroundColor(isRecording ? .secondary : .primary)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Color.black.opacity(0.06))
+                    .cornerRadius(6)
+
+                // 录制按钮 / 录制中状态
+                if isRecording {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(invalidAttempt ? Color.red : Color.orange)
+                            .frame(width: 6, height: 6)
+                        Text(invalidAttempt ? "需包含 ⌘ 或 ⌃" : "按下新快捷键…")
+                            .font(.system(size: 12))
+                            .foregroundColor(invalidAttempt ? .red : .orange)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background((invalidAttempt ? Color.red : Color.orange).opacity(0.08))
+                    .cornerRadius(6)
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke((invalidAttempt ? Color.red : Color.orange).opacity(0.3), lineWidth: 1))
+                    .onTapGesture { isRecording = false; invalidAttempt = false }
+                } else {
+                    Button(action: { isRecording = true; invalidAttempt = false }) {
+                        Text("录制")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(UIConstants.accentGreyGreen)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(UIConstants.accentGreyGreen.opacity(0.08))
+                            .cornerRadius(6)
+                            .overlay(RoundedRectangle(cornerRadius: 6)
+                                .stroke(UIConstants.accentGreyGreen.opacity(0.3), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // 提示文字：录制中始终显示，无效时变红
+            if isRecording {
+                Text(invalidAttempt ? "快捷键必须包含 ⌘（Command）或 ⌃（Control）修饰键" : "需要包含 ⌘ 或 ⌃ 修饰键，点击提示区域可取消")
+                    .font(.system(size: 10))
+                    .foregroundColor(invalidAttempt ? .red.opacity(0.8) : .secondary.opacity(0.7))
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.15), value: isRecording)
+        .animation(.easeInOut(duration: 0.12), value: invalidAttempt)
+        .onAppear {
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard self.isRecording else { return event }
+                self.handleKeyEvent(event)
+                return nil
+            }
+        }
+        .onDisappear {
+            if let m = eventMonitor { NSEvent.removeMonitor(m); eventMonitor = nil }
+        }
+    }
+
+    private func handleKeyEvent(_ event: NSEvent) {
+        let flags = event.modifierFlags
+        let hasCmd  = flags.contains(.command)
+        let hasCtrl = flags.contains(.control)
+
+        // 无修饰键（或仅有 Shift/Option）：拒绝并给提示
+        guard hasCmd || hasCtrl else {
+            withAnimation { invalidAttempt = true }
+            // 1.5s 后自动恢复提示文字
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                withAnimation { invalidAttempt = false }
+            }
+            return
+        }
+
+        var modifiers = ""
+        if hasCmd               { modifiers += "⌘" }
+        if flags.contains(.shift)   { modifiers += "⇧" }
+        if flags.contains(.option)  { modifiers += "⌥" }
+        if hasCtrl              { modifiers += "⌃" }
+        let keyName = keyForCode(event.keyCode)
+        guard !keyName.isEmpty else { return }
+        invalidAttempt = false
+        hotkey = modifiers + keyName
+        onRecorded(hotkey)
+        isRecording = false
+    }
+
+    // 与 HotkeyManager.keyMap 对齐（同步扩展的完整键码表）
+    private func keyForCode(_ code: UInt16) -> String {
+        let map: [UInt16: String] = [
+            // 字母
+            0: "A",  1: "S",  2: "D",  3: "F",  4: "H",  5: "G",
+            6: "Z",  7: "X",  8: "C",  9: "V",  11: "B",
+            12: "Q", 13: "W", 14: "E", 15: "R", 16: "Y",
+            17: "T", 32: "U", 34: "I", 31: "O", 35: "P",
+            37: "L", 38: "J", 40: "K", 45: "N", 46: "M",
+            // 数字
+            18: "1", 19: "2", 20: "3", 21: "4", 23: "5",
+            22: "6", 26: "7", 28: "8", 25: "9", 29: "0",
+            // 功能键
+            122: "F1",  120: "F2",  99: "F3",  118: "F4",
+            96: "F5",   97: "F6",   98: "F7",   100: "F8",
+            101: "F9",  109: "F10", 103: "F11", 111: "F12",
+            // 方向键
+            123: "←", 124: "→", 125: "↓", 126: "↑",
+            // 特殊键
+            36: "⏎", 51: "⌫", 48: "⇥", 49: "␣",
+            // 符号
+            27: "-", 24: "=", 33: "[", 30: "]", 42: "\\",
+            41: ";", 39: "'", 43: ",", 47: ".", 44: "/", 50: "`"
+        ]
+        return map[code] ?? ""
+    }
+}
