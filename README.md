@@ -10,13 +10,11 @@ FixInfo 是一款 macOS 状态栏应用，让你在任意软件中通过全局�
 
 支持 OpenAI、Anthropic、Google Gemini、DeepSeek、小米 MiMo、LM Studio、Ollama 以及任意兼容 OpenAI 协议的自定义接口。
 
+## 演示
+
+![使用演示](<img/录屏2026-05-12 09.53.08.gif>)
+
 ## 应用截图
-
-### API 配置（本地模型 · LM Studio）
-![API 配置 - 本地模型](img/Snipaste_2026-05-12_09-46-08.png)
-
-### 连接测试成功
-![连接成功](img/Snipaste_2026-05-12_09-46-48.png)
 
 ### API 配置（云端模型 · 小米 MiMo）
 ![API 配置 - 云端模型](img/Snipaste_2026-05-12_09-46-58.png)
@@ -144,13 +142,11 @@ FixInfo is a macOS status bar application that lets you invoke AI language model
 
 Supports OpenAI, Anthropic, Google Gemini, DeepSeek, Xiaomi MiMo, LM Studio, Ollama, and any OpenAI-compatible custom endpoint.
 
+### Demo
+
+![Demo](<img/录屏2026-05-12 09.53.08.gif>)
+
 ### Screenshots
-
-#### API Configuration (Local model · LM Studio)
-![API Config - Local](img/Snipaste_2026-05-12_09-46-08.png)
-
-#### Connection Test — Success
-![Connection Success](img/Snipaste_2026-05-12_09-46-48.png)
 
 #### API Configuration (Cloud model · Xiaomi MiMo)
 ![API Config - Cloud](img/Snipaste_2026-05-12_09-46-58.png)
