@@ -11,6 +11,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // 立刻实例化，让旧版内置提示词在启动时就迁移到新默认值（懒加载会拖到用户打开设置才生效）
+        _ = PromptManager.shared
+
         if SettingsManager.shared.launchAtLogin {
             try? SMAppService.mainApp.register()
         }
@@ -111,7 +114,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
-            self.loadingOverlay?.show()
+            self.loadingOverlay?.show(accent: useFixPrompt ? LoadingView.fixAccent
+                                                           : LoadingView.polishAccent)
             let prompt = useFixPrompt ? PromptManager.shared.fixPrompt : PromptManager.shared.polishPrompt
 
             APIClient.shared.processText(text: text, systemPrompt: prompt) { result in

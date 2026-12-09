@@ -90,6 +90,7 @@ struct PreferencesView: View {
     @State private var saveState: SaveState = .idle
     @State private var isDirty = false
     @State private var showResetConfirm = false
+    @State private var showAdvancedPrompt = false
     @State private var testState: TestState = .idle
     @State private var hotkeyConflict: String? = nil
     // Custom 端点
@@ -640,34 +641,95 @@ struct PreferencesView: View {
 
     private var promptTab: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                PromptEditor(label: "Fix Prompt", icon: "checkmark.circle",
-                             description: "修正语法、拼写、标点，中英混合自动翻译",
-                             text: $fixPrompt, onChange: { isDirty = true })
+            VStack(spacing: 12) {
+                // 两个模式各自说明做什么，普通用户看到这里就够了
+                modeSummary(
+                    icon: "checkmark.circle",
+                    title: "⌘L 修正",
+                    tint: UIConstants.accentGreyGreen,
+                    detail: "改语法、拼写、标点；中文会按语境转成自然英文，不是逐字直译"
+                )
+                modeSummary(
+                    icon: "sparkles",
+                    title: "⌘P 润色",
+                    tint: Color(red: 0.48, green: 0.42, blue: 0.92),
+                    detail: "保留原意，把生硬、中式英语的说法改成本地人的表达"
+                )
 
-                PromptEditor(label: "Polish Prompt", icon: "sparkles",
-                             description: "在保留原意的基础上润色，使表达更地道",
-                             text: $polishPrompt, onChange: { isDirty = true })
-
-                Button(action: {
-                    PromptManager.shared.resetToDefaults()
-                    fixPrompt    = PromptManager.shared.fixPrompt
-                    polishPrompt = PromptManager.shared.polishPrompt
-                    isDirty = false
-                }) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "arrow.counterclockwise").font(.system(size: 11))
-                        Text("恢复默认提示词").font(.system(size: 12))
+                // 高级：默认收起，避免用户瞎改
+                VStack(spacing: 0) {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) { showAdvancedPrompt.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "gearshape.2")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(.secondary)
+                            Text("高级：自定义提示词")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            Image(systemName: showAdvancedPrompt ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundColor(.secondary.opacity(0.7))
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .contentShape(Rectangle())
                     }
-                    .foregroundColor(.secondary)
+                    .buttonStyle(.plain)
+
+                    if showAdvancedPrompt {
+                        VStack(spacing: 12) {
+                            PromptEditor(label: "Fix Prompt", icon: "checkmark.circle",
+                                         description: "⌘L 使用的指令，改动会立即影响下一次修正",
+                                         text: $fixPrompt, onChange: { isDirty = true })
+
+                            PromptEditor(label: "Polish Prompt", icon: "sparkles",
+                                         description: "⌘P 使用的指令，改动会立即影响下一次润色",
+                                         text: $polishPrompt, onChange: { isDirty = true })
+
+                            Button(action: {
+                                PromptManager.shared.resetToDefaults()
+                                fixPrompt    = PromptManager.shared.fixPrompt
+                                polishPrompt = PromptManager.shared.polishPrompt
+                                isDirty = false
+                            }) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "arrow.counterclockwise").font(.system(size: 11))
+                                    Text("恢复默认提示词").font(.system(size: 12))
+                                }
+                                .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 2)
+                    }
                 }
-                .buttonStyle(.plain)
-                .padding(.top, 2)
+                .cardSurface(radius: 12)
             }
             .padding(.horizontal, 24)
-            .padding(.top, 16)
+            .padding(.top, 14)
             .padding(.bottom, 8)
         }
+    }
+
+    private func modeSummary(icon: String, title: String, tint: Color, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+                .foregroundColor(tint)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(tint.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 12, weight: .semibold)).foregroundColor(.primary.opacity(0.85))
+                Text(detail).font(.system(size: 10.5))
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .cardSurface(radius: 12)
     }
 }
 

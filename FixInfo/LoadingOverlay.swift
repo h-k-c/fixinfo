@@ -11,7 +11,7 @@ final class LoadingOverlay {
 
     // MARK: - 处理中指示器
 
-    func show() {
+    func show(accent: Color = LoadingView.fixAccent) {
         DispatchQueue.main.async {
             guard !self.isShowing else { return }
             self.isShowing = true
@@ -33,7 +33,7 @@ final class LoadingOverlay {
             window.isReleasedWhenClosed = false
             window.alphaValue = 1
 
-            let hostingView = NSHostingView(rootView: LoadingView())
+            let hostingView = NSHostingView(rootView: LoadingView(accent: accent))
             hostingView.frame = NSRect(x: 0, y: 0, width: self.overlaySize, height: self.overlaySize)
             window.contentView = hostingView
 
@@ -199,11 +199,16 @@ final class LoadingOverlay {
 // MARK: - 处理中指示器视图
 
 struct LoadingView: View {
+    /// 修正 / 翻译用绿色
+    static let fixAccent = Color(red: 0.29, green: 0.68, blue: 0.48)
+    /// 润色用紫罗兰色，一眼区分当前在做什么
+    static let polishAccent = Color(red: 0.48, green: 0.42, blue: 0.92)
+
+    var accent: Color = LoadingView.fixAccent
+
     @State private var rotation: Double = 0
     @State private var appear = false
     @State private var breathe = false
-
-    private let accent = Color(red: 0.29, green: 0.68, blue: 0.48)
 
     var body: some View {
         dial
