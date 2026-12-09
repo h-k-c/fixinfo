@@ -178,7 +178,6 @@ struct PreferencesView: View {
             }
         }
         .frame(width: 480, height: preferredHeight)
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
         .onAppear { notifyHeight() }
         .onChange(of: selectedTab) { _, _ in notifyHeight() }
         .onChange(of: selectedProvider) { _, _ in notifyHeight() }
@@ -190,11 +189,10 @@ struct PreferencesView: View {
         }
     }
 
-    /// Custom 会多一行「接口协议 / 鉴权方式」
-    private var preferredHeight: CGFloat {
-        let extra: CGFloat = (selectedTab == 0 && selectedProvider == .custom) ? 46 : 0
-        return 458 + extra
-    }
+    /// 三个 Tab 共用一个固定高度。
+    /// 之前按 Tab 分别给高度，切换时 AppKit 和 SwiftUI 会同时动窗口尺寸，
+    /// 两条动画曲线不一致，看起来就是一顿乱抖。高度恒定后切换彻底不触发窗口 resize。
+    private var preferredHeight: CGFloat { 504 }
 
     private func notifyHeight() {
         onPreferredHeightChange?(preferredHeight)
