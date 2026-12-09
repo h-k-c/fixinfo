@@ -18,8 +18,11 @@ xcodebuild -project FixInfo.xcodeproj -scheme FixInfo -configuration Release \
 
 BUILT="$BUILD_DIR/Build/Products/Release/FixInfo.app"
 
-# 构建号 = 提交数，方便确认装的是不是最新
+# 构建号 = 提交数；工作区有未提交改动时 +1，保证"build == HEAD"始终成立
 BUILD_NO="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
+if ! git diff --quiet HEAD 2>/dev/null || [ -n "$(git ls-files --others --exclude-standard)" ]; then
+  BUILD_NO=$((BUILD_NO + 1))
+fi
 VERSION="$(defaults read "$BUILT/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo 1.0)"
 plutil -replace CFBundleVersion -string "$BUILD_NO" "$BUILT/Contents/Info.plist"
 
