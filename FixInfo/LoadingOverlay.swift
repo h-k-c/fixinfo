@@ -204,45 +204,23 @@ struct LoadingView: View {
     @State private var breathe = false
 
     private let accent = Color(red: 0.29, green: 0.68, blue: 0.48)
-    private let corner: CGFloat = 18
 
     var body: some View {
-        container
+        dial
+            .frame(width: 26, height: 26)
+            // 极淡的暗色柔光，只为了在白色背景上也能看清环，不构成"卡片"
+            .background(
+                Circle()
+                    .fill(Color.black.opacity(0.12))
+                    .blur(radius: 9)
+                    .padding(-4)
+            )
+            .shadow(color: .black.opacity(0.22), radius: 4, x: 0, y: 1)
             .frame(width: 56, height: 56)
             .scaleEffect(appear ? 1 : 0.88)
             .opacity(appear ? 1 : 0)
             .accessibilityLabel("正在处理")
             .onAppear(perform: start)
-    }
-
-    // MARK: - 玻璃底（macOS 26 起用系统 Liquid Glass，向下兼容材质）
-
-    @ViewBuilder
-    private var container: some View {
-        if #available(macOS 26.0, *) {
-            dial
-                .glassEffect(
-                    .regular.tint(accent.opacity(0.10)),
-                    in: RoundedRectangle(cornerRadius: corner, style: .continuous)
-                )
-                .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 6)
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                // 边缘的高光，模拟玻璃折射出的一圈亮边
-                RoundedRectangle(cornerRadius: corner, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [.white.opacity(0.55), .white.opacity(0.10), .white.opacity(0.30)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.8
-                    )
-                dial
-            }
-            .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 6)
-        }
     }
 
     // MARK: - 转圈
@@ -267,28 +245,27 @@ struct LoadingView: View {
 
     private var dial: some View {
         ZStack {
-            // 轨道
+            // 轨道（很淡，只补全圆圈的感觉）
             Circle()
-                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 2.5)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 2.2)
 
             // 外溢的柔光，呼吸式强弱
             arcShape
-                .stroke(gradient, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
-                .blur(radius: 3.5)
-                .opacity(breathe ? 0.65 : 0.25)
+                .stroke(gradient, style: StrokeStyle(lineWidth: 2.8, lineCap: .round))
+                .blur(radius: 2.8)
+                .opacity(breathe ? 0.55 : 0.20)
 
             // 主弧
             arcShape
-                .stroke(gradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(gradient, style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
 
             // 弧头的镜面高光
             Circle()
                 .trim(from: 0.72, to: 0.765)
-                .stroke(Color.white.opacity(0.85),
-                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                .blur(radius: 0.6)
+                .stroke(Color.white.opacity(0.90),
+                        style: StrokeStyle(lineWidth: 1.9, lineCap: .round))
+                .blur(radius: 0.5)
         }
-        .frame(width: 24, height: 24)
         .rotationEffect(.degrees(rotation))
     }
 
