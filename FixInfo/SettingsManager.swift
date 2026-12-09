@@ -15,25 +15,30 @@ class SettingsManager {
 
     // MARK: - API Key（Keychain 存储，按 provider 分别保存，含旧版迁移）
 
-    private func keychainAccount(for provider: APIProvider) -> String {
+    private func storeAccount(for provider: APIProvider) -> String {
         "apiKey.\(provider.rawValue)"
     }
 
     /// 读取指定 provider 的 Key；没有就返回空字符串（绝不回落到别的 provider）
     func apiKey(for provider: APIProvider) -> String {
-        let account = keychainAccount(for: provider)
-        if let key = KeychainHelper.load(key: account), !key.isEmpty {
-            return key
+        let account = storeAccount(for: provider)
+        let stored = SecretsStore.shared.key(for: account)
+        if !stored.isEmpty { return stored }
+
+        // 迁移 1：旧版本 Key 存在钥匙串（含只有一把全局 Key 的更老版本）
+        if let legacy = KeychainHelper.load(key: account), !legacy.isEmpty {
+            SecretsStore.shared.setKey(legacy, for: account)
+            KeychainHelper.delete(key: account)
+            return legacy
         }
-        // 迁移：老版本只有一把全局 Key，归属到当时的 provider，之后清掉旧条目
         if provider == self.provider, let legacy = KeychainHelper.load(key: apiKeyKey), !legacy.isEmpty {
-            KeychainHelper.save(key: account, value: legacy)
+            SecretsStore.shared.setKey(legacy, for: account)
             KeychainHelper.delete(key: apiKeyKey)
             return legacy
         }
-        // 再迁移：更老版本存在 UserDefaults 明文
+        // 迁移 2：最老版本存在 UserDefaults 明文
         if provider == self.provider, let legacy = defaults.string(forKey: apiKeyKey), !legacy.isEmpty {
-            KeychainHelper.save(key: account, value: legacy)
+            SecretsStore.shared.setKey(legacy, for: account)
             defaults.removeObject(forKey: apiKeyKey)
             return legacy
         }
@@ -41,12 +46,7 @@ class SettingsManager {
     }
 
     func setAPIKey(_ value: String, for provider: APIProvider) {
-        let account = keychainAccount(for: provider)
-        if value.isEmpty {
-            KeychainHelper.delete(key: account)
-        } else {
-            KeychainHelper.save(key: account, value: value)
-        }
+        SecretsStore.shared.setKey(value, for: storeAccount(for: provider))
     }
 
     /// 当前 provider 的 Key
@@ -64,6 +64,19 @@ class SettingsManager {
         if self.provider == provider {
             defaults.removeObject(forKey: baseURLKey)
             defaults.removeObject(forKey: modelKey)
+        }
+    }
+
+    /// 把本机所有 FixInfo 配置清干净（等价于"卸载后重装"）
+    func wipeAllLocalData() {
+        if let domain = Bundle.main.bundleIdentifier {
+            defaults.removePersistentDomain(forName: domain)
+        }
+        defaults.synchronize()
+        SecretsStore.shared.removeAll()
+        KeychainHelper.delete(key: apiKeyKey)
+        for p in APIProvider.allCases {
+            KeychainHelper.delete(key: storeAccount(for: p))
         }
     }
 
