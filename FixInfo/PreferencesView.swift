@@ -89,6 +89,7 @@ struct PreferencesView: View {
     @State private var launchAtLogin: Bool = SettingsManager.shared.launchAtLogin
     @State private var saveState: SaveState = .idle
     @State private var isDirty = false
+    @State private var showResetConfirm = false
     @State private var testState: TestState = .idle
     @State private var hotkeyConflict: String? = nil
     // Custom 端点
@@ -154,6 +155,16 @@ struct PreferencesView: View {
                                 Text("有未保存的更改").font(.system(size: 11)).foregroundColor(.secondary)
                             }
                             .transition(.opacity.combined(with: .move(edge: .leading)))
+                        } else if selectedTab == 0 {
+                            Button {
+                                showResetConfirm = true
+                            } label: {
+                                Text("恢复默认")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("清空当前 Provider 的地址、模型与本机保存的 Key")
                         }
                         Spacer()
                         saveButton
@@ -170,6 +181,12 @@ struct PreferencesView: View {
         .onAppear { notifyHeight() }
         .onChange(of: selectedTab) { _, _ in notifyHeight() }
         .onChange(of: selectedProvider) { _, _ in notifyHeight() }
+        .alert("恢复 \(selectedProvider.rawValue) 的默认配置？", isPresented: $showResetConfirm) {
+            Button("取消", role: .cancel) {}
+            Button("恢复默认", role: .destructive) { resetCurrentProvider() }
+        } message: {
+            Text("会清空这个 Provider 在本机保存的地址、模型和 API Key。其他 Provider 的配置不受影响。")
+        }
     }
 
     /// Custom 会多一行「接口协议 / 鉴权方式」
@@ -215,8 +232,8 @@ struct PreferencesView: View {
     // MARK: - 统一保存逻辑
 
     private func saveSettings() {
-        SettingsManager.shared.saveConfig(model: model, baseURL: baseURL, for: selectedProvider)
         SettingsManager.shared.provider = selectedProvider
+        SettingsManager.shared.saveConfig(model: model, baseURL: baseURL, for: selectedProvider)
         SettingsManager.shared.apiKey   = apiKey
         SettingsManager.shared.baseURL  = baseURL
         SettingsManager.shared.model    = model
@@ -229,6 +246,21 @@ struct PreferencesView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             withAnimation { saveState = .idle }
         }
+    }
+
+    /// 把一个 Provider 恢复成"新装机"状态：地址/模型回落到默认（Custom 即空），Key 清空
+    private func resetCurrentProvider() {
+        let target = selectedProvider
+        SettingsManager.shared.provider = target
+        SettingsManager.shared.resetConfig(for: target)
+        apiKey = ""
+        baseURL = target.baseURL
+        model   = target.defaultModel
+        testState = .idle
+        remoteModels = []
+        modelFetchError = nil
+        isDirty = false
+        withAnimation { saveState = .idle }
     }
 
     // MARK: - API Tab
@@ -247,8 +279,11 @@ struct PreferencesView: View {
                             if let saved = SettingsManager.shared.savedConfig(for: newValue) {
                                 model = saved.model; baseURL = saved.baseURL
                             } else {
+                                // 该 provider 从没配过：回到它自己的默认值，Custom 就是全空
                                 model = newValue.defaultModel; baseURL = newValue.baseURL
                             }
+                            // Key 也按 provider 各自装载，不再串用上一家的 Key
+                            apiKey = SettingsManager.shared.apiKey(for: newValue)
                             testState = .idle
                             isDirty = true
                             remoteModels = []
@@ -265,35 +300,38 @@ struct PreferencesView: View {
                     }
                 }
 
-                if selectedProvider.requiresAPIKey || selectedProvider == .custom {
-                    Divider().padding(.leading, 100)
-                    FieldRow(label: "API Key") {
-                        SecureField(selectedProvider == .custom ? "可留空" : "必填", text: $apiKey)
-                            .textFieldStyle(.plain)
-                            .onChange(of: apiKey) { _, _ in isDirty = true; testState = .idle }
-                    }
-                }
-
-                Divider().padding(.leading, 100)
-                FieldRow(label: "Base URL") {
-                    TextField("Endpoint", text: $baseURL)
-                        .textFieldStyle(.plain)
-                        .onChange(of: baseURL) { _, _ in
-                            isDirty = true; testState = .idle
-                            remoteModels = []; modelFetchError = nil
+                    if selectedProvider.requiresAPIKey || selectedProvider == .custom {
+                        Divider().padding(.leading, 100)
+                        FieldRow(label: "API Key") {
+                            SecureField(selectedProvider == .custom ? "可留空（网关免鉴权时）" : "必填",
+                                        text: $apiKey)
+                                .textFieldStyle(.plain)
+                                .onChange(of: apiKey) { _, _ in isDirty = true; testState = .idle }
                         }
-                }
-
-                Divider().padding(.leading, 100)
-                FieldRow(label: "Model") {
-                    HStack(spacing: 8) {
-                        TextField("模型名称", text: $model)
-                            .textFieldStyle(.plain)
-                            .onChange(of: model) { _, _ in isDirty = true; testState = .idle }
-
-                        modelFetchControl
                     }
-                }
+
+                    Divider().padding(.leading, 100)
+                    FieldRow(label: "Base URL") {
+                        TextField(selectedProvider == .custom ? "https://your-gateway.com/v1" : "Endpoint",
+                                  text: $baseURL)
+                            .textFieldStyle(.plain)
+                            .onChange(of: baseURL) { _, _ in
+                                isDirty = true; testState = .idle
+                                remoteModels = []; modelFetchError = nil
+                            }
+                    }
+
+                    Divider().padding(.leading, 100)
+                    FieldRow(label: "Model") {
+                        HStack(spacing: 8) {
+                            TextField(selectedProvider == .custom ? "如 gpt-4o-mini / deepseek-chat" : "模型名称",
+                                      text: $model)
+                                .textFieldStyle(.plain)
+                                .onChange(of: model) { _, _ in isDirty = true; testState = .idle }
+
+                            modelFetchControl
+                        }
+                    }
 
                 // Custom 端点额外暴露协议与鉴权方式，否则很多网关根本连不上
                 if selectedProvider == .custom {

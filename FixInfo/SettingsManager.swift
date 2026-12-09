@@ -13,24 +13,57 @@ class SettingsManager {
     private let polishHotkeyKey  = "polishHotkey"
     private let perProviderKey   = "perProviderConfigs"
 
-    // MARK: - API Key（Keychain 存储，含旧版 UserDefaults 迁移）
+    // MARK: - API Key（Keychain 存储，按 provider 分别保存，含旧版迁移）
 
-    var apiKey: String {
-        get {
-            // 优先从 Keychain 读取
-            if let key = KeychainHelper.load(key: apiKeyKey) {
-                return key
-            }
-            // 迁移：老版本存在 UserDefaults，迁移后删除明文
-            if let legacy = defaults.string(forKey: apiKeyKey), !legacy.isEmpty {
-                KeychainHelper.save(key: apiKeyKey, value: legacy)
-                defaults.removeObject(forKey: apiKeyKey)
-                return legacy
-            }
-            return ""
+    private func keychainAccount(for provider: APIProvider) -> String {
+        "apiKey.\(provider.rawValue)"
+    }
+
+    /// 读取指定 provider 的 Key；没有就返回空字符串（绝不回落到别的 provider）
+    func apiKey(for provider: APIProvider) -> String {
+        let account = keychainAccount(for: provider)
+        if let key = KeychainHelper.load(key: account), !key.isEmpty {
+            return key
         }
-        set {
-            KeychainHelper.save(key: apiKeyKey, value: newValue)
+        // 迁移：老版本只有一把全局 Key，归属到当时的 provider，之后清掉旧条目
+        if provider == self.provider, let legacy = KeychainHelper.load(key: apiKeyKey), !legacy.isEmpty {
+            KeychainHelper.save(key: account, value: legacy)
+            KeychainHelper.delete(key: apiKeyKey)
+            return legacy
+        }
+        // 再迁移：更老版本存在 UserDefaults 明文
+        if provider == self.provider, let legacy = defaults.string(forKey: apiKeyKey), !legacy.isEmpty {
+            KeychainHelper.save(key: account, value: legacy)
+            defaults.removeObject(forKey: apiKeyKey)
+            return legacy
+        }
+        return ""
+    }
+
+    func setAPIKey(_ value: String, for provider: APIProvider) {
+        let account = keychainAccount(for: provider)
+        if value.isEmpty {
+            KeychainHelper.delete(key: account)
+        } else {
+            KeychainHelper.save(key: account, value: value)
+        }
+    }
+
+    /// 当前 provider 的 Key
+    var apiKey: String {
+        get { apiKey(for: provider) }
+        set { setAPIKey(newValue, for: provider) }
+    }
+
+    /// 清掉某个 provider 的所有本地配置（地址、模型、Key），恢复成首次安装的样子
+    func resetConfig(for provider: APIProvider) {
+        var configs = (defaults.dictionary(forKey: perProviderKey) as? [String: [String: String]]) ?? [:]
+        configs.removeValue(forKey: provider.rawValue)
+        defaults.set(configs, forKey: perProviderKey)
+        setAPIKey("", for: provider)
+        if self.provider == provider {
+            defaults.removeObject(forKey: baseURLKey)
+            defaults.removeObject(forKey: modelKey)
         }
     }
 
@@ -42,12 +75,19 @@ class SettingsManager {
     }
 
     var baseURL: String {
-        get { defaults.string(forKey: baseURLKey) ?? APIProvider.openAI.baseURL }
+        get {
+            if let v = defaults.string(forKey: baseURLKey), !v.isEmpty { return v }
+            // 没有存过就回落到当前 provider 的默认值（Custom 为 ""，即首次为空）
+            return provider.baseURL
+        }
         set { defaults.set(newValue, forKey: baseURLKey) }
     }
 
     var model: String {
-        get { defaults.string(forKey: modelKey) ?? APIProvider.openAI.defaultModel }
+        get {
+            if let v = defaults.string(forKey: modelKey), !v.isEmpty { return v }
+            return provider.defaultModel
+        }
         set { defaults.set(newValue, forKey: modelKey) }
     }
 
@@ -58,11 +98,9 @@ class SettingsManager {
             return .openAI
         }
         set {
+            // 只记录选择，不动 baseURL/model —— 各 provider 的地址与模型由界面切换时各自装载，
+            // 否则切一次 provider 就会把用户刚填的地址冲掉
             defaults.set(newValue.rawValue, forKey: providerKey)
-            if newValue != .custom {
-                baseURL = newValue.baseURL
-                model   = newValue.defaultModel
-            }
         }
     }
 

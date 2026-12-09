@@ -1,0 +1,30 @@
+#!/bin/bash
+# 打包 FixInfo 并安装到 /Applications
+# 关键：固定使用同一张 Developer ID 证书签名。
+# 若用 ad-hoc 签名，每次构建的签名都会变，macOS 会认为"不是同一个 App"，
+# 之前授予的辅助功能权限随之失效（表现为权限给了但 App 仍提示未授权）。
+set -euo pipefail
+
+IDENTITY="${FIXINFO_IDENTITY:-Developer ID Application: Kaicheng Hu (7T73244V8V)}"
+TEAM="${FIXINFO_TEAM:-7T73244V8V}"
+BUILD_DIR="${TMPDIR:-/tmp}/fixinfo-build"
+APP="/Applications/FixInfo.app"
+
+cd "$(dirname "$0")/.."
+
+xcodebuild -project FixInfo.xcodeproj -scheme FixInfo -configuration Release \
+  -derivedDataPath "$BUILD_DIR" build \
+  CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO > /dev/null
+
+BUILT="$BUILD_DIR/Build/Products/Release/FixInfo.app"
+
+echo "签名：$IDENTITY"
+codesign --force --deep --options runtime --timestamp --sign "$IDENTITY" "$BUILT"
+
+pkill -f "FixInfo.app/Contents/MacOS/FixInfo" 2>/dev/null || true
+rm -rf "$APP"
+cp -R "$BUILT" "$APP"
+xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
+
+codesign -dvv "$APP" 2>&1 | grep -E "Authority|TeamIdentifier"
+echo "已安装到 $APP"
