@@ -4,5 +4,13 @@
 <dict>
 	<key>NSAccessibilityUsageDescription</key>
 	<string>请允许辅助功能权限，以便通过快捷键获取选中的文本并显示处理进度。</string>
+	<!-- 允许连接用户自定义的 http 端点（本地模型、企业内网网关），否则会被 ATS 直接拦截 -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 </dict>
 </plist>

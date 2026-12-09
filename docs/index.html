@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixInfo — macOS 菜单栏 AI 文本修正与润色工具（划词润色）</title>
+<meta name="description" content="FixInfo 是一款 macOS 菜单栏 AI 写作助手：选中任意文字，按 ⌘L 修正语法、⌘P 润色表达，结果自动粘贴回原位。支持 OpenAI、DeepSeek、通义千问、Kimi、智谱、小米 MiMo、Ollama、LM Studio 及自定义接口。">
+<meta name="keywords" content="FixInfo,macOS AI 写作助手,划词润色,语法修正,英文润色,菜单栏工具,全局快捷键,DeepSeek,Ollama,LM Studio,mac grammar fixer">
+<link rel="canonical" href="https://h-k-c.github.io/fixinfo/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FixInfo">
+<meta property="og:title" content="FixInfo — macOS 菜单栏 AI 文本修正与润色工具">
+<meta property="og:description" content="选中文字，按 ⌘L 修正语法、⌘P 润色表达，结果自动粘回原位。支持云端与本地大模型。">
+<meta property="og:url" content="https://h-k-c.github.io/fixinfo/">
+<meta property="og:image" content="https://h-k-c.github.io/fixinfo/img/settings-cloud.png">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="FixInfo — macOS AI 文本修正工具">
+<meta name="twitter:description" content="划词即改：⌘L 修正、⌘P 润色，自动粘贴回原位。">
+<meta name="twitter:image" content="https://h-k-c.github.io/fixinfo/img/settings-cloud.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "FixInfo",
+  "alternateName": "FixInfo AI 文本修正",
+  "applicationCategory": "ProductivityApplication",
+  "operatingSystem": "macOS 14.6 及以上",
+  "softwareVersion": "1.0",
+  "inLanguage": ["zh-CN", "en"],
+  "description": "macOS 菜单栏 AI 文本修正与润色工具。选中任意文字后按快捷键，即可调用大模型修正语法或润色表达，并把结果自动粘贴回原位置。",
+  "url": "https://h-k-c.github.io/fixinfo/",
+  "downloadUrl": "https://github.com/h-k-c/fixinfo/releases/latest",
+  "codeRepository": "https://github.com/h-k-c/fixinfo",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "CNY" },
+  "featureList": [
+    "全局快捷键：⌘L 修正语法，⌘P 润色表达",
+    "结果自动粘贴回原位置",
+    "支持 OpenAI、Anthropic、DeepSeek、通义千问、Kimi、智谱、小米 MiMo",
+    "支持 Ollama、LM Studio 本地模型",
+    "自定义 OpenAI / Anthropic 兼容接口",
+    "API Key 存于系统钥匙串"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type":"Question","name":"FixInfo 是免费的吗？","acceptedAnswer":{"@type":"Answer","text":"应用本身免费开源。使用云端模型时按各家 API 的价格计费，使用 Ollama / LM Studio 等本地模型则完全免费。"}},
+    {"@type":"Question","name":"FixInfo 支持哪些大模型？","acceptedAnswer":{"@type":"Answer","text":"内置 OpenAI、Anthropic、DeepSeek、通义千问、Kimi、智谱 AI、小米 MiMo，以及本地 Ollama、LM Studio；也可以通过 Custom 接入任意 OpenAI 或 Anthropic 兼容接口。"}},
+    {"@type":"Question","name":"为什么需要辅助功能权限？","acceptedAnswer":{"@type":"Answer","text":"读取选中文字和把结果粘贴回原位置都依赖系统辅助功能（Accessibility）能力。FixInfo 只在按下快捷键时读取当前选区的文本，不会持续读取屏幕内容。"}},
+    {"@type":"Question","name":"选中的文字会被上传吗？","acceptedAnswer":{"@type":"Answer","text":"选中文本只会发送到你自己配置的模型接口，FixInfo 没有中间服务器，也不会保存你的文本内容。"}},
+    {"@type":"Question","name":"支持中文吗？","acceptedAnswer":{"@type":"Answer","text":"支持。Fix 模式会纠正语法、拼写与标点，中英混杂的句子会自动翻译并融入英文表达；Polish 模式在保留原意的前提下优化结构与流利度。"}}
+  ]
+}
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",Arial,sans-serif;color:#12211a;background:#fff;line-height:1.65}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px}
+header{padding:72px 0 48px;text-align:center;background:linear-gradient(180deg,#f2f8f4,#fff)}
+h1{font-size:34px;line-height:1.3;margin:0 0 14px;letter-spacing:-.5px}
+.lead{font-size:17px;color:#4a5a52;margin:0 auto 28px;max-width:620px}
+.cta{display:inline-block;background:#0a9a4a;color:#fff;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600}
+.cta.secondary{background:#eaf5ee;color:#0a7a3c;margin-left:8px}
+.sub{font-size:12px;color:#7b8a82;margin-top:14px}
+h2{font-size:22px;margin:52px 0 16px}
+h3{font-size:16px;margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+.card{border:1px solid #e6efea;border-radius:14px;padding:18px;background:#fbfdfc}
+.card p{margin:0;font-size:14px;color:#4a5a52}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #eef3f0}
+th{color:#5c6b64;font-weight:600;background:#fafcfb}
+code{background:#f1f5f3;padding:1px 6px;border-radius:5px;font-size:13px}
+img{max-width:100%;border-radius:12px;border:1px solid #e6efea}
+figure{margin:0 0 20px}
+figcaption{font-size:12px;color:#7b8a82;margin-top:8px;text-align:center}
+details{border:1px solid #e6efea;border-radius:12px;padding:14px 16px;margin-bottom:10px;background:#fbfdfc}
+summary{cursor:pointer;font-weight:600;font-size:15px}
+details p{margin:10px 0 0;font-size:14px;color:#4a5a52}
+footer{margin-top:64px;padding:28px 0 48px;border-top:1px solid #eef3f0;font-size:13px;color:#7b8a82;text-align:center}
+a{color:#0a7a3c}
+@media(max-width:640px){h1{font-size:26px}header{padding:48px 0 32px}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>FixInfo<br>macOS 菜单栏 AI 文本修正与润色</h1>
+    <p class="lead">选中任意软件里的文字，按下 <code>⌘L</code> 修正语法、<code>⌘P</code> 润色表达，结果自动粘贴回原位置 —— 不用切换窗口。</p>
+    <a class="cta" href="https://github.com/h-k-c/fixinfo/releases/latest">下载 FixInfo</a>
+    <a class="cta secondary" href="https://github.com/h-k-c/fixinfo">查看源码</a>
+    <p class="sub">免费开源 · 需要 macOS 14.6 及以上 · 支持 Apple 芯片与 Intel</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h2>它解决什么问题</h2>
+  <div class="grid">
+    <div class="card"><h3>写英文时来回切窗口</h3><p>复制到 ChatGPT、改完再粘回来。FixInfo 把这一步压缩成一次快捷键。</p></div>
+    <div class="card"><h3>语法和拼写总漏</h3><p>Fix 模式只做校对：改错、补标点，不做多余发挥，保持你的原意。</p></div>
+    <div class="card"><h3>表达不够地道</h3><p>Polish 模式在保留原句用词的前提下调整语序与连接，读起来更像母语者写的。</p></div>
+    <div class="card"><h3>不想把内容发到第三方</h3><p>接 Ollama / LM Studio 即可完全离线运行，数据不出本机。</p></div>
+  </div>
+
+  <h2>使用方式</h2>
+  <figure>
+    <img src="img/demo.gif" alt="FixInfo 演示：选中文字后按快捷键，结果自动粘贴回原位置" loading="lazy" width="720">
+    <figcaption>选中 → 按快捷键 → 结果自动粘回原位</figcaption>
+  </figure>
+
+  <h2>支持的模型</h2>
+  <table>
+    <thead><tr><th>服务商</th><th>是否需要 API Key</th><th>默认接口地址</th></tr></thead>
+    <tbody>
+      <tr><td>通义千问</td><td>需要</td><td><code>dashscope.aliyuncs.com/compatible-mode/v1</code></td></tr>
+      <tr><td>DeepSeek</td><td>需要</td><td><code>api.deepseek.com/v1</code></td></tr>
+      <tr><td>Kimi</td><td>需要</td><td><code>api.moonshot.cn/v1</code></td></tr>
+      <tr><td>智谱 AI</td><td>需要</td><td><code>open.bigmodel.cn/api/paas/v4</code></td></tr>
+      <tr><td>小米 MiMo</td><td>需要</td><td><code>api.xiaomimimo.com/v1</code></td></tr>
+      <tr><td>OpenAI</td><td>需要</td><td><code>api.openai.com/v1</code></td></tr>
+      <tr><td>Anthropic</td><td>需要</td><td><code>api.anthropic.com/v1</code></td></tr>
+      <tr><td>LM Studio</td><td>本地</td><td><code>localhost:1234/v1</code></td></tr>
+      <tr><td>Ollama</td><td>本地</td><td><code>localhost:11434/v1</code></td></tr>
+      <tr><td>Custom</td><td>可留空</td><td>任意 OpenAI / Anthropic 兼容端点</td></tr>
+    </tbody>
+  </table>
+
+  <h2>界面</h2>
+  <figure>
+    <img src="img/settings-cloud.png" alt="FixInfo 的 API 配置界面，可填写模型服务商、API Key、Base URL 与模型名称" loading="lazy" width="480">
+    <figcaption>API 配置：切换服务商即可，也可以一键拉取可用模型列表</figcaption>
+  </figure>
+  <figure>
+    <img src="img/hotkeys.png" alt="FixInfo 的快捷键设置界面，可自定义修正与润色的全局热键" loading="lazy" width="480">
+    <figcaption>快捷键可以自己录制，改完立即生效</figcaption>
+  </figure>
+
+  <h2>常见问题</h2>
+
+  <details><summary>FixInfo 是免费的吗？</summary>
+    <p>应用本身免费开源。用云端模型按各家 API 的价格计费，用 Ollama / LM Studio 这类本地模型则完全免费。</p></details>
+
+  <details><summary>为什么需要辅助功能权限？</summary>
+    <p>读取你选中的文字、把结果粘贴回去，都要用系统的辅助功能（Accessibility）能力。FixInfo 只在按下快捷键的那一刻读取当前选区，不会持续抓取屏幕内容。macOS 27 起，这个授权在「系统设置 → 系统与 App 保护覆盖」里；更早的系统在「隐私与安全性 → 无障碍」。</p></details>
+
+  <details><summary>选中的文字会被上传吗？</summary>
+    <p>只会发给你自己配置的那个模型接口。FixInfo 没有中间服务器，不在本地保存你的文本。</p></details>
+
+  <details><summary>支持中文吗？</summary>
+    <p>支持。Fix 会纠正语法、拼写与标点，中英混杂的句子会自动翻译并融入英文；Polish 在保留原意的前提下优化结构与流利度。</p></details>
+
+  <details><summary>和系统自带的「写作工具」有什么区别？</summary>
+    <p>系统写作工具绑定 Apple 智能，可选的模型有限；FixInfo 可以用你自己的 API Key 接任意兼容接口，包括本地模型，并且两条快捷键（修正 / 润色）各管各的。</p></details>
+
+  <details><summary>为什么第一次按快捷键没有反应？</summary>
+    <p>多半是辅助功能权限还没给。打开设置 → 权限面板里把 FixInfo 的开关打开，再点一次「重新检测」即可。</p></details>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    FixInfo · 开源 macOS 文本修正工具 ·
+    <a href="https://github.com/h-k-c/fixinfo">GitHub</a> ·
+    <a href="https://github.com/h-k-c/fixinfo/releases/latest">下载</a>
+  </div>
+</footer>
+
+</body>
+</html>

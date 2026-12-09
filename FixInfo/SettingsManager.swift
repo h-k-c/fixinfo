@@ -76,6 +76,28 @@ class SettingsManager {
         set { defaults.set(newValue, forKey: polishHotkeyKey) }
     }
 
+    // MARK: - Custom 接口的协议与鉴权方式
+
+    var customProtocol: APIProtocol {
+        get { APIProtocol(storageValue: defaults.string(forKey: "customProtocol")) }
+        set { defaults.set(newValue.storageValue, forKey: "customProtocol") }
+    }
+
+    var customAuthStyle: AuthStyle {
+        get { AuthStyle(storageValue: defaults.string(forKey: "customAuthStyle")) }
+        set { defaults.set(newValue.storageValue, forKey: "customAuthStyle") }
+    }
+
+    /// 当前 provider 实际使用的鉴权方式
+    var resolvedAuthStyle: AuthStyle {
+        provider == .custom ? customAuthStyle : provider.defaultAuthStyle
+    }
+
+    /// 当前 provider 实际使用的接口协议
+    var resolvedProtocol: APIProtocol {
+        provider == .custom ? customProtocol : (provider == .anthropic ? .anthropic : .openAI)
+    }
+
     // MARK: - 按 provider 记住 model + baseURL
 
     func saveConfig(model: String, baseURL: String, for provider: APIProvider) {

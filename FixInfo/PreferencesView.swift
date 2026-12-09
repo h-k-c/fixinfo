@@ -24,17 +24,53 @@ private enum TestState: Equatable {
     }
 }
 
+// MARK: - 卡片外观
+struct CardSurface: ViewModifier {
+    var radius: CGFloat = 14
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(.ultraThinMaterial)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: .black.opacity(0.07), radius: 10, x: 0, y: 3)
+    }
+}
+
+extension View {
+    func cardSurface(radius: CGFloat = 14) -> some View {
+        modifier(CardSurface(radius: radius))
+    }
+}
+
 // MARK: - 磨砂玻璃背景
 struct VisualEffectView: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .hudWindow
+    var blending: NSVisualEffectView.BlendingMode = .behindWindow
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = NSVisualEffectView()
-        v.material = .hudWindow; v.blendingMode = .withinWindow; v.state = .active
+        v.material = material
+        v.blendingMode = blending
+        v.state = .active
         return v
     }
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blending
+    }
 }
 
 struct PreferencesView: View {
+    /// 内容高度变化时通知宿主窗口调整尺寸，避免底部留白 / 内容被裁
+    var onPreferredHeightChange: ((CGFloat) -> Void)? = nil
+
     // API
     @State private var apiKey: String = SettingsManager.shared.apiKey
     @State private var baseURL: String = SettingsManager.shared.baseURL
@@ -55,10 +91,37 @@ struct PreferencesView: View {
     @State private var isDirty = false
     @State private var testState: TestState = .idle
     @State private var hotkeyConflict: String? = nil
+    // Custom 端点
+    @State private var customProtocol: APIProtocol = SettingsManager.shared.customProtocol
+    @State private var customAuthStyle: AuthStyle = SettingsManager.shared.customAuthStyle
+    // 模型列表
+    @State private var remoteModels: [String] = []
+    @State private var isFetchingModels = false
+    @State private var modelFetchError: String? = nil
 
     var body: some View {
         ZStack {
-            Color(red: 0.93, green: 0.95, blue: 0.94).edgesIgnoringSafeArea(.all)
+            VisualEffectView(material: .hudWindow, blending: .behindWindow)
+                .ignoresSafeArea()
+
+            // 在玻璃上加一层薄底，保证深色壁纸下文字依然可读
+            Color(nsColor: .windowBackgroundColor)
+                .opacity(0.55)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+
+            // 极淡的绿色斜向渐层，和 accent 呼应，同时让大块玻璃不至于死板
+            LinearGradient(
+                colors: [
+                    UIConstants.accentGreyGreen.opacity(0.14),
+                    Color.clear,
+                    UIConstants.accentGreyGreen.opacity(0.06)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             VStack(spacing: 0) {
                 // ── Tab 导航 ──
@@ -68,7 +131,7 @@ struct PreferencesView: View {
                     TabButton(title: "Prompts", icon: "text.bubble", isSelected: selectedTab == 2) { selectedTab = 2 }
                 }
                 .padding(5)
-                .background(Color.black.opacity(0.06))
+                .background(.ultraThinMaterial)
                 .cornerRadius(12)
                 .padding(.top, 24)
                 .padding(.horizontal, 24)
@@ -102,8 +165,21 @@ struct PreferencesView: View {
                 }
             }
         }
-        .frame(width: 480, height: 490)
+        .frame(width: 480, height: preferredHeight)
         .animation(.spring(response: 0.3, dampingFraction: 0.8), value: selectedTab)
+        .onAppear { notifyHeight() }
+        .onChange(of: selectedTab) { _, _ in notifyHeight() }
+        .onChange(of: selectedProvider) { _, _ in notifyHeight() }
+    }
+
+    /// Custom 会多一行「接口协议 / 鉴权方式」
+    private var preferredHeight: CGFloat {
+        let extra: CGFloat = (selectedTab == 0 && selectedProvider == .custom) ? 46 : 0
+        return 458 + extra
+    }
+
+    private func notifyHeight() {
+        onPreferredHeightChange?(preferredHeight)
     }
 
     // MARK: - 保存按钮
@@ -146,6 +222,8 @@ struct PreferencesView: View {
         SettingsManager.shared.model    = model
         PromptManager.shared.fixPrompt    = fixPrompt
         PromptManager.shared.polishPrompt = polishPrompt
+        SettingsManager.shared.customProtocol  = customProtocol
+        SettingsManager.shared.customAuthStyle = customAuthStyle
         isDirty = false
         withAnimation { saveState = .saved }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
@@ -173,6 +251,8 @@ struct PreferencesView: View {
                             }
                             testState = .idle
                             isDirty = true
+                            remoteModels = []
+                            modelFetchError = nil
                         }
                         if selectedProvider.isLocal {
                             Text("LOCAL")
@@ -185,10 +265,10 @@ struct PreferencesView: View {
                     }
                 }
 
-                if selectedProvider.requiresAPIKey {
+                if selectedProvider.requiresAPIKey || selectedProvider == .custom {
                     Divider().padding(.leading, 100)
                     FieldRow(label: "API Key") {
-                        SecureField("必填", text: $apiKey)
+                        SecureField(selectedProvider == .custom ? "可留空" : "必填", text: $apiKey)
                             .textFieldStyle(.plain)
                             .onChange(of: apiKey) { _, _ in isDirty = true; testState = .idle }
                     }
@@ -198,14 +278,43 @@ struct PreferencesView: View {
                 FieldRow(label: "Base URL") {
                     TextField("Endpoint", text: $baseURL)
                         .textFieldStyle(.plain)
-                        .onChange(of: baseURL) { _, _ in isDirty = true; testState = .idle }
+                        .onChange(of: baseURL) { _, _ in
+                            isDirty = true; testState = .idle
+                            remoteModels = []; modelFetchError = nil
+                        }
                 }
 
                 Divider().padding(.leading, 100)
                 FieldRow(label: "Model") {
-                    TextField("模型名称", text: $model)
-                        .textFieldStyle(.plain)
-                        .onChange(of: model) { _, _ in isDirty = true; testState = .idle }
+                    HStack(spacing: 8) {
+                        TextField("模型名称", text: $model)
+                            .textFieldStyle(.plain)
+                            .onChange(of: model) { _, _ in isDirty = true; testState = .idle }
+
+                        modelFetchControl
+                    }
+                }
+
+                // Custom 端点额外暴露协议与鉴权方式，否则很多网关根本连不上
+                if selectedProvider == .custom {
+                    Divider().padding(.leading, 100)
+                    FieldRow(label: "接口协议") {
+                        HStack(spacing: 8) {
+                            Picker("", selection: $customProtocol) {
+                                ForEach(APIProtocol.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            .labelsHidden().frame(width: 160)
+
+                            Picker("", selection: $customAuthStyle) {
+                                ForEach(AuthStyle.allCases) { Text($0.rawValue).tag($0) }
+                            }
+                            .labelsHidden().frame(width: 110)
+
+                            Spacer(minLength: 0)
+                        }
+                        .onChange(of: customProtocol) { _, _ in isDirty = true; testState = .idle }
+                        .onChange(of: customAuthStyle) { _, _ in isDirty = true; testState = .idle }
+                    }
                 }
 
                 Divider().padding(.leading, 100)
@@ -270,8 +379,7 @@ struct PreferencesView: View {
                 .frame(minHeight: 44)
                 .animation(.spring(response: 0.3, dampingFraction: 0.8), value: testState)
             }
-            .background(Color.white.opacity(0.7))
-            .cornerRadius(12)
+            .cardSurface()
             .padding(.horizontal, 24)
             .padding(.top, 8)
 
@@ -280,7 +388,11 @@ struct PreferencesView: View {
                 if !selectedProvider.hint.isEmpty {
                     Image(systemName: selectedProvider.isLocal ? "laptopcomputer" : "info.circle")
                         .font(.system(size: 11)).foregroundColor(UIConstants.accentGreyGreen)
-                    Text(selectedProvider.hint).font(.system(size: 11)).foregroundColor(.secondary)
+                    Text(selectedProvider.hint)
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
                 Spacer()
                 let isModified = model != selectedProvider.defaultModel
@@ -340,13 +452,94 @@ struct PreferencesView: View {
         }
     }
 
+    // MARK: - 模型列表
+
+    @ViewBuilder
+    private var modelFetchControl: some View {
+        if isFetchingModels {
+            ProgressView().scaleEffect(0.55).frame(width: 16, height: 16)
+        } else if remoteModels.isEmpty {
+            Button(action: fetchModels) {
+                Text("获取模型")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(UIConstants.accentGreyGreen)
+                    .padding(.horizontal, 9).padding(.vertical, 4)
+                    .background(UIConstants.accentGreyGreen.opacity(0.08))
+                    .cornerRadius(6)
+                    .overlay(RoundedRectangle(cornerRadius: 6)
+                        .stroke(UIConstants.accentGreyGreen.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help(modelFetchError ?? "从接口的 /models 拉取可用模型")
+        } else {
+            Menu {
+                ForEach(remoteModels, id: \.self) { name in
+                    Button(name) {
+                        model = name
+                        isDirty = true
+                        testState = .idle
+                    }
+                }
+                Divider()
+                Button("重新获取") { fetchModels() }
+            } label: {
+                Text("\(remoteModels.count) 个模型")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(UIConstants.accentGreyGreen)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+    }
+
+    private func fetchModels() {
+        guard !isFetchingModels else { return }
+        isFetchingModels = true
+        modelFetchError = nil
+
+        APIClient.shared.fetchModels(
+            provider: selectedProvider,
+            baseURL: baseURL,
+            apiKey: apiKey,
+            authStyle: resolvedAuthStyle,
+            apiProtocol: resolvedProtocol
+        ) { result in
+            isFetchingModels = false
+            switch result {
+            case .success(let models):
+                remoteModels = models
+                if !models.contains(model), let first = models.first {
+                    model = first
+                    isDirty = true
+                }
+            case .failure(let error):
+                remoteModels = []
+                modelFetchError = error.localizedDescription
+                testState = .failure(error.localizedDescription)
+            }
+        }
+    }
+
+    /// UI 里当前选择对应的鉴权方式 / 协议（尚未保存也生效）
+    private var resolvedAuthStyle: AuthStyle {
+        selectedProvider == .custom ? customAuthStyle : selectedProvider.defaultAuthStyle
+    }
+
+    private var resolvedProtocol: APIProtocol {
+        selectedProvider == .custom ? customProtocol
+                                   : (selectedProvider == .anthropic ? .anthropic : .openAI)
+    }
+
     private func runConnectionTest() {
         testState = .testing
         APIClient.shared.testConnection(
             provider: selectedProvider,
             baseURL: baseURL,
             apiKey: apiKey,
-            model: model
+            model: model,
+            authStyle: resolvedAuthStyle,
+            apiProtocol: resolvedProtocol
         ) { result in
             withAnimation {
                 switch result {
@@ -386,8 +579,7 @@ struct PreferencesView: View {
                     }
                 }
             }
-            .background(Color.white.opacity(0.7))
-            .cornerRadius(12)
+            .cardSurface()
             .padding(.horizontal, 24)
             .padding(.top, 16)
 
@@ -516,8 +708,7 @@ struct PromptEditor: View {
                 .frame(height: 96)
                 .onChange(of: text) { _, _ in onChange?() }
         }
-        .background(Color.white.opacity(0.7))
-        .cornerRadius(10)
+        .cardSurface(radius: 12)
     }
 }
 
@@ -538,7 +729,7 @@ struct HotkeyRecorderView: View {
                     .font(.system(.body, design: .monospaced))
                     .foregroundColor(isRecording ? .secondary : .primary)
                     .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Color.black.opacity(0.06))
+                    .background(.ultraThinMaterial)
                     .cornerRadius(6)
 
                 // 录制按钮 / 录制中状态

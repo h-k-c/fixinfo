@@ -20,7 +20,7 @@ enum APIProvider: String, CaseIterable, Identifiable {
 
     var requiresAPIKey: Bool {
         switch self {
-        case .ollama, .lmStudio: return false
+        case .ollama, .lmStudio, .custom: return false
         default: return true
         }
     }
@@ -70,12 +70,72 @@ enum APIProvider: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 默认鉴权方式（Custom 由设置里的下拉决定）
+    var defaultAuthStyle: AuthStyle {
+        switch self {
+        case .mimo:            return .apiKeyHeader
+        case .ollama, .lmStudio: return .none
+        case .custom:          return .bearer
+        default:               return .bearer
+        }
+    }
+
     var hint: String {
         switch self {
         case .ollama:   return "需要本地运行 Ollama 服务（默认端口 11434）"
         case .lmStudio: return "需要在 LM Studio 中启动本地服务器（默认端口 1234）"
-        case .custom:   return "兼容 OpenAI Chat Completions 接口的自定义端点"
+        case .custom:   return "兼容 OpenAI / Anthropic 协议，Key 可留空"
         default:        return ""
         }
+    }
+}
+
+// MARK: - 鉴权方式
+
+enum AuthStyle: String, CaseIterable, Identifiable {
+    case bearer       = "Bearer"
+    case apiKeyHeader = "api-key"
+    case xApiKey      = "x-api-key"
+    case none         = "无鉴权"
+
+    var id: String { rawValue }
+
+    /// 存进 UserDefaults 的稳定标识（不受显示文案影响）
+    var storageValue: String {
+        switch self {
+        case .bearer:       return "bearer"
+        case .apiKeyHeader: return "api-key"
+        case .xApiKey:      return "x-api-key"
+        case .none:         return "none"
+        }
+    }
+
+    init(storageValue: String?) {
+        switch storageValue {
+        case "api-key": self = .apiKeyHeader
+        case "x-api-key": self = .xApiKey
+        case "none": self = .none
+        default: self = .bearer
+        }
+    }
+}
+
+// MARK: - 接口协议
+
+enum APIProtocol: String, CaseIterable, Identifiable {
+    case openAI    = "OpenAI 兼容"
+    case anthropic = "Anthropic 兼容"
+
+    var id: String { rawValue }
+
+    var storageValue: String {
+        switch self {
+        case .openAI:    return "openai"
+        case .anthropic: return "anthropic"
+        }
+    }
+
+    init(storageValue: String?) {
+        self = storageValue == "anthropic" ? .anthropic : .openAI
     }
 }

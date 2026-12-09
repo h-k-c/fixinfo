@@ -5,7 +5,9 @@
 
 # Xcode
 build/
+build-*/
 DerivedData/
+*.profraw
 *.xccheckout
 *.xcscmblueprint
 *.pbxuser

@@ -2,13 +2,15 @@
 
 > 住在菜单栏里的 AI 写作助手 —— 选中文字，按下快捷键，即刻修正或润色。
 
+**官网 / 落地页：** https://h-k-c.github.io/fixinfo/ （源码在 `docs/`）
+
 ---
 
 ## 简介
 
 FixInfo 是一款 macOS 状态栏应用，让你在任意软件中通过全局热键一键调用大模型，对选中文本进行**语法修正**或**表达润色**。无需切换窗口，结果自动粘贴回原位置，极大提升写作效率。
 
-支持 OpenAI、Anthropic、Google Gemini、DeepSeek、小米 MiMo、LM Studio、Ollama 以及任意兼容 OpenAI 协议的自定义接口。
+支持 OpenAI、Anthropic、DeepSeek、通义千问、Kimi、智谱 AI、小米 MiMo、LM Studio、Ollama，以及任意兼容 OpenAI / Anthropic 协议的自定义接口。
 
 ## 演示
 
@@ -28,7 +30,8 @@ FixInfo 是一款 macOS 状态栏应用，让你在任意软件中通过全局�
 ## 功能特性
 
 - ⌨️ **全局热键** — `⌘L` 修正语法，`⌘P` 润色表达；热键支持自定义录制，按下即生效
-- 🧠 **多 API 提供商** — 开箱支持 OpenAI · Anthropic · Gemini · DeepSeek · 小米 MiMo · LM Studio · Ollama · 自定义接口
+- 🧠 **多 API 提供商** — 开箱支持 OpenAI · Anthropic · DeepSeek · 通义千问 · Kimi · 智谱 · MiMo · LM Studio · Ollama · 自定义接口
+- 🔎 **模型列表自动拉取** — 点一下「获取模型」即可从接口拉出可用模型，不用手打模型名
 - 🖥️ **菜单栏常驻** — 以状态栏图标运行，不占用 Dock 位置，随时可用
 - 📋 **自动复制粘贴** — 自动读取选中文本 → 发送大模型 → 将结果粘贴回原位置，全程无感
 - ✏️ **提示词可编辑** — 在 Prompts 面板自由修改 Fix / Polish 提示词，适应不同写作场景
@@ -50,14 +53,20 @@ FixInfo 是一款 macOS 状态栏应用，让你在任意软件中通过全局�
 
 | 提供商 | 是否需要 API Key | 默认接口地址 |
 |--------|----------------|------------|
-| OpenAI | ✅ | `https://api.openai.com/v1` |
-| Anthropic | ✅ | `https://api.anthropic.com` |
-| Google Gemini | ✅ | `https://generativelanguage.googleapis.com` |
+| 通义千问 | ✅ | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
 | DeepSeek | ✅ | `https://api.deepseek.com/v1` |
-| 小米 MiMo | ✅ | `https://token-plan-cn.xiaomimimo.com/v1` |
-| LM Studio | ❌ LOCAL | `http://localhost:1234/v1` |
-| Ollama | ❌ LOCAL | `http://localhost:11434/v1` |
-| Custom | 视接口而定 | 自定义 |
+| Kimi | ✅ | `https://api.moonshot.cn/v1` |
+| 智谱 AI | ✅ | `https://open.bigmodel.cn/api/paas/v4` |
+| 小米 MiMo | ✅ | `https://api.xiaomimimo.com/v1` |
+| OpenAI | ✅ | `https://api.openai.com/v1` |
+| Anthropic | ✅ | `https://api.anthropic.com/v1` |
+| LM Studio | ❌ 本地 | `http://localhost:1234/v1` |
+| Ollama | ❌ 本地 | `http://localhost:11434/v1` |
+| Custom | 可留空 | 自定义 |
+
+> Custom 支持选择 **接口协议**（OpenAI 兼容 / Anthropic 兼容）与 **鉴权方式**（Bearer / `api-key` / `x-api-key` / 无鉴权），
+> 并且可以通过「获取模型」按钮从接口的 `/models` 直接拉取可用模型列表。
+> Base URL 会自动去重尾部斜杠，也可以直接粘贴完整的 `/chat/completions` 地址。
 
 ## 技术栈
 
@@ -140,7 +149,7 @@ FixInfo 不收集任何用户数据，不内置遥测与统计。API Key 仅存�
 
 FixInfo is a macOS status bar application that lets you invoke AI language models with a global hotkey from any application. It automatically reads your selected text, sends it to the configured model for **grammar fixing** or **style polishing**, and pastes the result back — all without switching windows.
 
-Supports OpenAI, Anthropic, Google Gemini, DeepSeek, Xiaomi MiMo, LM Studio, Ollama, and any OpenAI-compatible custom endpoint.
+Supports OpenAI, Anthropic, DeepSeek, Qwen, Kimi, Zhipu AI, Xiaomi MiMo, LM Studio, Ollama, and any OpenAI- or Anthropic-compatible custom endpoint.
 
 ### Demo
 
@@ -160,7 +169,8 @@ Supports OpenAI, Anthropic, Google Gemini, DeepSeek, Xiaomi MiMo, LM Studio, Oll
 ### Features
 
 - ⌨️ **Global Hotkeys** — `⌘L` to fix grammar, `⌘P` to polish style; both are fully customizable with live key recording
-- 🧠 **Multi-Provider API** — Built-in support for OpenAI · Anthropic · Gemini · DeepSeek · Xiaomi MiMo · LM Studio · Ollama · Custom endpoints
+- 🧠 **Multi-Provider API** — Built-in support for OpenAI · Anthropic · DeepSeek · Qwen · Kimi · Zhipu · MiMo · LM Studio · Ollama · Custom endpoints
+- 🔎 **Model list fetch** — Pull the available models straight from the endpoint's `/models`, no typing model names by hand
 - 🖥️ **Menu Bar Resident** — Runs as a status bar icon; no Dock presence, always accessible
 - 📋 **Auto Copy-Paste** — Reads selected text → sends to AI → pastes result back, entirely hands-free
 - ✏️ **Editable Prompts** — Customize Fix and Polish prompts in the Prompts panel to fit your writing style
@@ -182,14 +192,20 @@ Supports OpenAI, Anthropic, Google Gemini, DeepSeek, Xiaomi MiMo, LM Studio, Oll
 
 | Provider | API Key Required | Default Endpoint |
 |----------|-----------------|------------------|
-| OpenAI | ✅ | `https://api.openai.com/v1` |
-| Anthropic | ✅ | `https://api.anthropic.com` |
-| Google Gemini | ✅ | `https://generativelanguage.googleapis.com` |
+| Qwen | ✅ | `https://dashscope.aliyuncs.com/compatible-mode/v1` |
 | DeepSeek | ✅ | `https://api.deepseek.com/v1` |
-| Xiaomi MiMo | ✅ | `https://token-plan-cn.xiaomimimo.com/v1` |
-| LM Studio | ❌ LOCAL | `http://localhost:1234/v1` |
-| Ollama | ❌ LOCAL | `http://localhost:11434/v1` |
-| Custom | Depends | User-defined |
+| Kimi | ✅ | `https://api.moonshot.cn/v1` |
+| Zhipu AI | ✅ | `https://open.bigmodel.cn/api/paas/v4` |
+| Xiaomi MiMo | ✅ | `https://api.xiaomimimo.com/v1` |
+| OpenAI | ✅ | `https://api.openai.com/v1` |
+| Anthropic | ✅ | `https://api.anthropic.com/v1` |
+| LM Studio | ❌ Local | `http://localhost:1234/v1` |
+| Ollama | ❌ Local | `http://localhost:11434/v1` |
+| Custom | Optional | User-defined |
+
+> Custom endpoints let you pick the **API protocol** (OpenAI-compatible / Anthropic-compatible)
+> and **auth style** (Bearer / `api-key` / `x-api-key` / none), and can fetch the model list from `/models`.
+> Trailing slashes are normalized, and full `/chat/completions` URLs are accepted as-is.
 
 ### Tech Stack
 

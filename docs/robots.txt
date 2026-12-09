@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://h-k-c.github.io/fixinfo/sitemap.xml

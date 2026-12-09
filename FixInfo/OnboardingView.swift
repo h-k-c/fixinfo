@@ -7,6 +7,11 @@ struct OnboardingView: View {
     @State private var timer: Timer?
 
     var body: some View {
+        ZStack {
+            // 明确底色，避免窗口透明时文字糊在壁纸上
+            Color(nsColor: .windowBackgroundColor)
+                .ignoresSafeArea()
+
         VStack(spacing: 0) {
             // 顶部 Logo
             ZStack {
@@ -66,6 +71,7 @@ struct OnboardingView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
             stopTimer()
         }
+        }
     }
 
     // MARK: - Step 1: 权限
@@ -84,21 +90,45 @@ struct OnboardingView: View {
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
 
+            // 说明里带上系统实际的入口名，避免用户找不到
+            Text("入口：\(SystemPermissionGuide.paneDescription)")
+                .font(.system(size: 11))
+                .foregroundColor(.secondary.opacity(0.75))
+                .multilineTextAlignment(.center)
+
             if accessibilityGranted {
                 Label("Permission granted!", systemImage: "checkmark.circle.fill")
                     .foregroundColor(.green)
                     .font(.system(size: 13, weight: .medium))
             } else {
-                Button(action: requestAccessibility) {
-                    Text("Open System Settings")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 8)
-                        .background(Color(red: 0.0, green: 0.7, blue: 0.15))
-                        .cornerRadius(8)
+                VStack(spacing: 8) {
+                    Button(action: requestAccessibility) {
+                        Text("Open System Settings")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 8)
+                            .background(Color(red: 0.0, green: 0.7, blue: 0.15))
+                            .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+
+                    HStack(spacing: 14) {
+                        Text("在 Finder 中显示")
+                            .onTapGesture { revealAppInFinder() }
+                        Text("重新检测")
+                            .onTapGesture { recheckAccessibility() }
+                    }
+                    .font(.system(size: 11))
+                    .foregroundColor(Color(red: 0.0, green: 0.6, blue: 0.15))
+
+                    // 未签名的 App 不会自动出现在列表里，给出一条手动添加的路径
+                    Text("列表里没有 FixInfo？点「在 Finder 中显示」，把 App 拖进权限列表")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 40)
@@ -196,8 +226,24 @@ struct OnboardingView: View {
     private func nextStep() { withAnimation { currentStep += 1 } }
 
     private func requestAccessibility() {
+        // 1) 先调系统授权 API（首次安装会弹窗）
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
         AXIsProcessTrustedWithOptions(options as CFDictionary)
+
+        // 2) 再直接定位到设置面板。ad-hoc 签名的 App 经常不再弹窗，
+        //    只调上面那句就会变成"点了没反应"。
+        SystemPermissionGuide.openPane()
+    }
+
+    /// 手动再检测一次，不用等轮询、也不用重开 App
+    private func recheckAccessibility() {
+        accessibilityGranted = AXIsProcessTrusted()
+        if accessibilityGranted { withAnimation { currentStep = 1 } }
+    }
+
+    /// 没有正式签名时，App 不会自动出现在无障碍列表里，需要用户手动添加
+    private func revealAppInFinder() {
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
 
     private func startPollingPermission() {
@@ -233,4 +279,53 @@ struct UsageRow: View {
             Spacer()
         }
     }
+}
+
+// MARK: - 系统权限面板（按系统版本适配）
+
+/// macOS 27 把「辅助功能」这类"控制整个 Mac"的授权并进了新的
+/// 「系统与 App 保护覆盖」面板，深链接和文案都得跟着变，不能写死。
+enum SystemPermissionGuide {
+
+    /// 给用户看的入口路径，按系统版本给不同的名字
+    static var paneDescription: String {
+        if #available(macOS 27, *) {
+            return "系统设置 → 系统与 App 保护覆盖 → 打开 FixInfo 开关"
+        }
+        if #available(macOS 13, *) {
+            return "系统设置 → 隐私与安全性 → 无障碍 → 打开 FixInfo 开关"
+        }
+        return "系统偏好设置 → 安全性与隐私 → 辅助功能"
+    }
+
+    /// 依次尝试各版本可用的深链接，返回是否成功唤起
+    @discardableResult
+    static func openPane() -> Bool {
+        let newStyle = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+        let legacy  = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+
+        // 新版系统优先走新链接（会落到「系统与 App 保护覆盖」），旧系统反之
+        let candidates = isModernSettings ? [newStyle, legacy] : [legacy, newStyle]
+
+        for string in candidates {
+            if let url = URL(string: string), NSWorkspace.shared.open(url) {
+                return true
+            }
+        }
+        // 最后兜底：至少把系统设置打开，用户自己能找
+        return NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+    }
+
+    private static var isModernSettings: Bool {
+        if #available(macOS 27, *) { return true }
+        return false
+    }
+}
+
+// MARK: - 首次点击即生效的 HostingView
+
+/// 窗口不在最前时，默认第一次点击只用来激活窗口，按钮不触发 ——
+/// 引导页里这就是"点了没反应"。这里让第一次点击直接生效。
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

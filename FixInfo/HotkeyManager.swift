@@ -9,8 +9,13 @@ class HotkeyManager {
     private var eventTap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
 
-    private var fixKeyCode: UInt16    { keyCodeFromHotkeyString(SettingsManager.shared.fixHotkey) }
-    private var polishKeyCode: UInt16 { keyCodeFromHotkeyString(SettingsManager.shared.polishHotkey) }
+    // 每次按键都重新解析，改完设置立即生效
+    private var fixBinding: (keyCode: UInt16, modifiers: String)? {
+        Self.parseHotkey(SettingsManager.shared.fixHotkey)
+    }
+    private var polishBinding: (keyCode: UInt16, modifiers: String)? {
+        Self.parseHotkey(SettingsManager.shared.polishHotkey)
+    }
 
     func startListening() {
         let eventMask: CGEventMask = (1 << CGEventType.keyDown.rawValue)
@@ -20,7 +25,7 @@ class HotkeyManager {
             options: .defaultTap,
             eventsOfInterest: eventMask,
             callback: { (_, type, event, refcon) -> Unmanaged<CGEvent>? in
-                guard let refcon = refcon else { return Unmanaged.passRetained(event) }
+                guard let refcon else { return Unmanaged.passRetained(event) }
                 let mgr = Unmanaged<HotkeyManager>.fromOpaque(refcon).takeUnretainedValue()
                 return mgr.handleEvent(type: type, event: event)
             },
@@ -41,34 +46,41 @@ class HotkeyManager {
     }
 
     private func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+        // 系统因回调超时/输入事件过多会临时停用 event tap，这里必须重新打开，
+        // 否则快捷键会永久失效且没有任何提示
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if let tap = eventTap { CGEvent.tapEnable(tap: tap, enable: true) }
+            return Unmanaged.passRetained(event)
+        }
+
         guard type == .keyDown else { return Unmanaged.passRetained(event) }
 
         let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
-        let flags   = event.flags
 
-        // ESC 取消（不拦截，继续传递给前台 App）
+        // ESC 取消（不拦截，继续传给前台 App）
         if keyCode == 53 {
             DispatchQueue.main.async { [weak self] in self?.onCancelHotkey?() }
             return Unmanaged.passRetained(event)
         }
 
-        // 仅处理单一修饰键组合（支持 ⌘、⌘⇧、⌘⌥、⌘⌃ 等）
-        let hasCmd  = flags.contains(.maskCommand)
-        let hasCtrl = flags.contains(.maskControl)
-        let hasAlt  = flags.contains(.maskAlternate)
-        let hasShift = flags.contains(.maskShift)
-        guard hasCmd || hasCtrl else { return Unmanaged.passRetained(event) }
+        let flags = event.flags
+        guard flags.contains(.maskCommand) || flags.contains(.maskControl) else {
+            return Unmanaged.passRetained(event)
+        }
 
-        // 精确匹配修饰键组合
-        let modifiers = modifierStringFrom(flags: flags)
-        let fixMods   = modifierStringFrom(hotkeyString: SettingsManager.shared.fixHotkey)
-        let polishMods = modifierStringFrom(hotkeyString: SettingsManager.shared.polishHotkey)
-        _ = (hasShift, hasAlt) // suppress unused warning
+        let modifiers = Self.modifierString(from: flags)
+        let fix      = fixBinding
+        let polish   = polishBinding
 
-        if modifiers == fixMods && keyCode == fixKeyCode {
+        // 两个快捷键配成一样时，避免同时触发两个动作
+        let fixMatches    = fix.map    { $0.keyCode == keyCode && $0.modifiers == modifiers } ?? false
+        let polishMatches = polish.map { $0.keyCode == keyCode && $0.modifiers == modifiers } ?? false
+
+        if fixMatches {
             DispatchQueue.main.async { [weak self] in self?.onFixHotkey?() }
             return nil
-        } else if modifiers == polishMods && keyCode == polishKeyCode {
+        }
+        if polishMatches {
             DispatchQueue.main.async { [weak self] in self?.onPolishHotkey?() }
             return nil
         }
@@ -76,36 +88,35 @@ class HotkeyManager {
         return Unmanaged.passRetained(event)
     }
 
-    // MARK: - 修饰键字符串提取
+    // MARK: - 解析
 
-    private func modifierStringFrom(flags: CGEventFlags) -> String {
-        var s = ""
-        if flags.contains(.maskCommand)  { s += "⌘" }
-        if flags.contains(.maskShift)    { s += "⇧" }
-        if flags.contains(.maskAlternate){ s += "⌥" }
-        if flags.contains(.maskControl)  { s += "⌃" }
-        return s
-    }
-
-    private func modifierStringFrom(hotkeyString: String) -> String {
-        var s = ""
-        if hotkeyString.contains("⌘") { s += "⌘" }
-        if hotkeyString.contains("⇧") { s += "⇧" }
-        if hotkeyString.contains("⌥") { s += "⌥" }
-        if hotkeyString.contains("⌃") { s += "⌃" }
-        return s
-    }
-
-    // MARK: - 键名 → 键码
-
-    private func keyCodeFromHotkeyString(_ hotkey: String) -> UInt16 {
+    /// 解析失败返回 nil —— 不做静默兜底，避免配错键位后偷偷变成 ⌘L
+    static func parseHotkey(_ hotkey: String) -> (keyCode: UInt16, modifiers: String)? {
+        let modifiers = modifierSymbols(in: hotkey)
         let key = hotkey
-            .replacingOccurrences(of: "⌘", with: "")
-            .replacingOccurrences(of: "⇧", with: "")
-            .replacingOccurrences(of: "⌥", with: "")
-            .replacingOccurrences(of: "⌃", with: "")
+            .filter { !"⌘⇧⌥⌃".contains($0) }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
             .uppercased()
-        return Self.keyMap[key] ?? 37
+        guard !key.isEmpty, let code = keyMap[key] else { return nil }
+        return (code, modifiers)
+    }
+
+    private static func modifierSymbols(in hotkey: String) -> String {
+        var s = ""
+        if hotkey.contains("⌘") { s += "⌘" }
+        if hotkey.contains("⇧") { s += "⇧" }
+        if hotkey.contains("⌥") { s += "⌥" }
+        if hotkey.contains("⌃") { s += "⌃" }
+        return s
+    }
+
+    private static func modifierString(from flags: CGEventFlags) -> String {
+        var s = ""
+        if flags.contains(.maskCommand)   { s += "⌘" }
+        if flags.contains(.maskShift)     { s += "⇧" }
+        if flags.contains(.maskAlternate) { s += "⌥" }
+        if flags.contains(.maskControl)   { s += "⌃" }
+        return s
     }
 
     // 完整键码表（字母、数字、功能键、符号键、方向键、特殊键）
@@ -126,7 +137,7 @@ class HotkeyManager {
         // 方向键
         "←": 123, "→": 124, "↓": 125, "↑": 126,
         // 特殊键
-        "⏎": 36, "⌫": 51, "⎋": 53, "⇥": 48, "␣": 49,
+        "⏎": 36, "⌫": 51, "⎋": 53, "⇥": 48, "␣": 49, "␣SPACE": 49,
         // 符号键
         "-": 27, "=": 24, "[": 33, "]": 30, "\\": 42,
         ";": 41, "'": 39, ",": 43, ".": 47, "/": 44, "`": 50
