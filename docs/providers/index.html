@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixInfo 模型接入配置：DeepSeek、通义千问、Kimi、智谱、Ollama 地址与 Key</title>
+<meta name="description" content="FixInfo 支持的大模型接口一览：OpenAI、Anthropic、DeepSeek、通义千问、Kimi、智谱 AI、小米 MiMo、Ollama、LM Studio，以及任意 OpenAI / Anthropic 兼容的自建网关。含 base URL、默认模型与鉴权方式。">
+<meta name="keywords" content="DeepSeek API 配置,macOS 接入 deepseek,通义千问 API,Ollama 配置,LM Studio,OpenAI 兼容接口,自建大模型网关,FixInfo 模型设置">
+<link rel="canonical" href="https://h-k-c.github.io/fixinfo/providers/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="article">
+<meta property="og:title" content="FixInfo 模型接入配置">
+<meta property="og:description" content="各服务商的 base URL、默认模型与鉴权方式，含本地模型与自建网关配置。">
+<meta property="og:url" content="https://h-k-c.github.io/fixinfo/providers/">
+<meta property="og:locale" content="zh_CN">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://h-k-c.github.io/fixinfo/" },
+    { "@type": "ListItem", "position": 2, "name": "模型接入", "item": "https://h-k-c.github.io/fixinfo/providers/" }
+  ]
+}
+</script>
+</head>
+<body>
+
+<nav class="crumbs wrap"><a href="../">FixInfo</a> / 模型接入</nav>
+
+<header class="compact">
+  <div class="wrap">
+    <h1>模型接入配置</h1>
+    <p class="lead">FixInfo 只是把「选中文本 → 你的模型 → 粘回原位」串起来。模型用哪家、花多少钱，完全由你决定。</p>
+    <p class="navlinks"><a href="../guide/">使用教程</a><a href="../faq/">常见问题</a></p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h2>内置服务商</h2>
+  <p>选好 Provider 后地址和默认模型会自动填好，你只需要补一个 API Key。</p>
+  <table>
+    <tr><th>Provider</th><th>Base URL</th><th>默认模型</th><th>鉴权</th></tr>
+    <tr><td>DeepSeek</td><td><code>https://api.deepseek.com/v1</code></td><td><code>deepseek-chat</code></td><td>Bearer</td></tr>
+    <tr><td>通义千问</td><td><code>https://dashscope.aliyuncs.com/compatible-mode/v1</code></td><td><code>qwen-plus</code></td><td>Bearer</td></tr>
+    <tr><td>Kimi</td><td><code>https://api.moonshot.cn/v1</code></td><td><code>moonshot-v1-32k</code></td><td>Bearer</td></tr>
+    <tr><td>智谱 AI</td><td><code>https://open.bigmodel.cn/api/paas/v4</code></td><td><code>glm-4-air</code></td><td>Bearer</td></tr>
+    <tr><td>小米 MiMo</td><td><code>https://api.xiaomimimo.com/v1</code></td><td><code>mimo-v2.5-pro</code></td><td><code>api-key</code> 头</td></tr>
+    <tr><td>OpenAI</td><td><code>https://api.openai.com/v1</code></td><td><code>gpt-4o-mini</code></td><td>Bearer</td></tr>
+    <tr><td>Anthropic</td><td><code>https://api.anthropic.com/v1</code></td><td><code>claude-haiku-4-5</code></td><td><code>x-api-key</code> + Anthropic 协议</td></tr>
+    <tr><td>Ollama</td><td><code>http://localhost:11434/v1</code></td><td><code>qwen3:1.7b</code></td><td>无</td></tr>
+    <tr><td>LM Studio</td><td><code>http://localhost:1234/v1</code></td><td><code>local-model</code></td><td>无</td></tr>
+  </table>
+  <p class="muted">默认模型只是填写建议，改成你账号下可用的任意模型名都可以。</p>
+
+  <h2>本地模型：完全离线</h2>
+  <p>不想把文字发到任何服务器，就用 Ollama 或 LM Studio 在本机跑一个模型。</p>
+  <pre><code># 安装 Ollama 后拉一个中文友好的小模型
+ollama pull qwen3:1.7b
+
+# 确认服务在跑
+curl http://localhost:11434/v1/models</code></pre>
+  <p>LM Studio 则是在 App 里启动「Local Server」，默认端口 1234。两家的接口都是 OpenAI 兼容格式，FixInfo 直接按 <code>/chat/completions</code> 调用。</p>
+  <p class="muted">小模型做语法纠错够用，润色质量会明显弱于云端大模型 —— 这是参数量决定的，不是你配置错了。</p>
+
+  <h2>自定义接口（Custom）</h2>
+  <p>公司内网网关、第三方中转站、自己搭的 vLLM / one-api，都可以走 Custom。选 Custom 后会出现两个额外选项：</p>
+  <ul>
+    <li><strong>接口协议</strong>：OpenAI 或 Anthropic。决定请求体的字段结构（<code>messages</code> 的写法、system 提示放哪）。</li>
+    <li><strong>鉴权方式</strong>：<code>Authorization: Bearer</code>、<code>api-key</code> 头、<code>x-api-key</code> 头，或不鉴权。</li>
+  </ul>
+  <p>地址填到 <code>/v1</code> 这一层就行，FixInfo 会自己拼 <code>/chat/completions</code>：</p>
+  <pre><code>https://your-gateway.com/v1          →  https://your-gateway.com/v1/chat/completions
+http://10.0.0.8:8000/v1              →  http://10.0.0.8:8000/v1/chat/completions</code></pre>
+  <p><strong>支持明文 http</strong>：内网网关往往是 http 的，FixInfo 对 Custom 端点单独处理，不走系统的 ATS 限制，可以直接连。</p>
+  <p>Custom 的 API Key 允许留空 —— 有些内网网关只按 IP 白名单放行。填了地址和模型名之后点「测试连接」，服务器返回的错误信息会原样显示出来（比如 <code>401 Invalid token</code>），方便定位是地址不通还是 Key 不对。</p>
+
+  <h2>Key 存在哪</h2>
+  <p>API Key 不写进日志、不写进 plist，而是存在一个权限为 600 的本地文件里：</p>
+  <pre><code>~/Library/Application Support/FixInfo/keys.json</code></pre>
+  <p>按 Provider 分开存，切换服务商时各自装载各自的那把 Key。填入 Key 之后不会上传到任何第三方服务器。</p>
+
+  <p class="navlinks"><a href="../">返回首页</a><a href="../guide/">使用教程</a><a href="../faq/">常见问题</a></p>
+</main>
+
+<footer>
+  <div class="wrap">FixInfo · 免费开源的 macOS 菜单栏 AI 文本修正工具 · <a href="https://github.com/h-k-c/fixinfo">GitHub</a></div>
+</footer>
+
+</body>
+</html>

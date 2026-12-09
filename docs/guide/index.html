@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>macOS 划词翻译与润色怎么用：FixInfo 使用教程（安装·授权·配置）</title>
+<meta name="description" content="FixInfo 完整使用教程：如何在 macOS 上用 ⌘L 修正语法、⌘P 润色英文，中英混排自动翻译。含安装、辅助功能授权、模型配置、自定义接口与快捷键修改步骤。">
+<meta name="keywords" content="macOS 划词翻译,选中文字翻译快捷键,mac 英文润色工具,划词润色,菜单栏翻译工具,FixInfo 教程">
+<link rel="canonical" href="https://h-k-c.github.io/fixinfo/guide/">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<meta property="og:type" content="article">
+<meta property="og:title" content="macOS 划词翻译与润色怎么用：FixInfo 使用教程">
+<meta property="og:description" content="安装、授权、配置模型，十分钟把划词修正跑起来。">
+<meta property="og:url" content="https://h-k-c.github.io/fixinfo/guide/">
+<meta property="og:image" content="https://h-k-c.github.io/fixinfo/img/settings-cloud.png">
+<meta property="og:locale" content="zh_CN">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "HowTo",
+  "name": "在 macOS 上配置 FixInfo 划词翻译与润色",
+  "description": "安装 FixInfo、授予辅助功能权限、配置大模型接口，并使用快捷键对选中文本进行修正或润色。",
+  "totalTime": "PT10M",
+  "tool": [{ "@type": "HowToTool", "name": "FixInfo for macOS" }],
+  "step": [
+    { "@type": "HowToStep", "name": "下载并安装", "text": "从 GitHub Releases 下载 dmg，把 FixInfo 拖进「应用程序」。" },
+    { "@type": "HowToStep", "name": "授予辅助功能权限", "text": "首次启动会提示授权。macOS 26 及以上在「系统设置 → 系统与 App 保护覆盖」中打开 FixInfo；旧系统在「隐私与安全性 → 无障碍」中勾选。" },
+    { "@type": "HowToStep", "name": "填写模型接口", "text": "在设置里选择服务商，填入 API Key 与模型名，点「测试连接」确认可用。" },
+    { "@type": "HowToStep", "name": "选中文字按快捷键", "text": "在任意 App 中选中文本，按 ⌘L 修正或 ⌘P 润色，结果会自动粘贴回原位置。" }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://h-k-c.github.io/fixinfo/" },
+    { "@type": "ListItem", "position": 2, "name": "使用教程", "item": "https://h-k-c.github.io/fixinfo/guide/" }
+  ]
+}
+</script>
+</head>
+<body>
+
+<nav class="crumbs wrap"><a href="../">FixInfo</a> / 使用教程</nav>
+
+<header class="compact">
+  <div class="wrap">
+    <h1>macOS 划词翻译与润色怎么用</h1>
+    <p class="lead">从安装到跑通第一个快捷键，大约十分钟。全流程不需要注册任何账号，模型接口用自己的。</p>
+    <p class="navlinks"><a href="../providers/">模型接入</a><a href="../faq/">常见问题</a></p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h2>它到底做什么</h2>
+  <p>你在写邮件、写文档、写代码注释的时候，总会遇到两种情况：句子有语法错误，或者句子没错但读起来不像英语母语者写的。常规做法是复制到 ChatGPT，改完再粘回来，来回切窗口。</p>
+  <p>FixInfo 把这一套压成一次快捷键：<strong>选中文字 → 按 <code>⌘L</code> → 结果自动粘回原位</strong>，光标位置不变，焦点也不变。</p>
+
+  <table>
+    <tr><th>快捷键</th><th>模式</th><th>行为</th></tr>
+    <tr><td><code>⌘L</code></td><td>修正</td><td>改拼写、语法、时态、标点；中文按上下文意译成英文，不是逐字直译</td></tr>
+    <tr><td><code>⌘P</code></td><td>润色</td><td>保留原意和原句用词，调整语序和搭配，去掉中式英语的表达</td></tr>
+  </table>
+
+  <h2>第一步：安装</h2>
+  <ol class="steps">
+    <li>从 <a href="https://github.com/h-k-c/fixinfo/releases/latest">GitHub Releases</a> 下载 <code>FixInfo-1.0.dmg</code>，打开后把 App 拖进「应用程序」。</li>
+    <li>首次打开若提示「无法验证开发者」，在 App 上右键 → 打开；或到「系统设置 → 隐私与安全性」点「仍要打开」。</li>
+    <li>启动后菜单栏出现 ✨ 图标即安装成功，Dock 里不会有图标 —— 它是纯菜单栏应用。</li>
+  </ol>
+
+  <h2>第二步：授予辅助功能权限</h2>
+  <p>读取你选中的文字、以及把结果粘贴回去，都必须拿到系统的辅助功能（Accessibility）授权。引导页会直接给你一个「打开系统设置」按钮。</p>
+  <ul>
+    <li><strong>macOS 26 及以上</strong>：系统设置 → 系统与 App 保护覆盖 → FixInfo 右侧 <code>ⓘ</code> → 打开「控制整台 Mac 和所有 App」</li>
+    <li><strong>macOS 13 – 25</strong>：系统设置 → 隐私与安全性 → 无障碍 → 勾选 FixInfo</li>
+  </ul>
+  <p class="muted">授权后回到引导页点「重新检测」，或直接退出重开 App。若列表里找不到 FixInfo，在引导页点「在 Finder 中显示」，把 App 拖进列表即可。</p>
+
+  <h2>第三步：配置模型</h2>
+  <ol class="steps">
+    <li>点菜单栏图标 → 设置 → <strong>API</strong> 页。</li>
+    <li>Provider 选一个服务商（DeepSeek、通义千问、Kimi、智谱、OpenAI、Anthropic 都内置了地址）。</li>
+    <li>填入该服务商的 API Key。</li>
+    <li>点 Model 右边的下载按钮可以拉取模型列表，也可以直接手填模型名。</li>
+    <li>点「测试连接」，返回成功再点「保存」。</li>
+  </ol>
+  <p>每个 Provider 的地址、模型和 Key 分开保存，切换服务商不会串味。想接自建网关或公司内网模型，看 <a href="../providers/">模型接入</a>。</p>
+
+  <h2>第四步：用起来</h2>
+  <p>在任意 App 里选中一段文字（邮件、Notion、Xcode 注释、微信输入框都行），按 <code>⌘L</code>。鼠标右下角会转一个绿色的环，处理完成后文字原地被替换。</p>
+  <p>润色按 <code>⌘P</code>，环是紫色的 —— 两个模式颜色不同，一眼能看出刚才触发的是哪个。</p>
+  <p>处理过程中按 <code>Esc</code> 可以取消。取消后剪贴板会还原成你原来的内容，不会留下半截文本。</p>
+
+  <h2>进阶：改快捷键 / 改提示词</h2>
+  <ul>
+    <li><strong>快捷键</strong>：设置 → Hotkeys，点录制然后按新组合。必须包含 <code>⌘</code> 或 <code>⌃</code>，避免和普通输入冲突。</li>
+    <li><strong>提示词</strong>：设置 → Prompts。默认只显示两个模式的说明，想改指令点开「高级：自定义提示词」。改坏了随时「恢复默认」。</li>
+    <li><strong>开机自启</strong>：API 页底部开关。</li>
+  </ul>
+
+  <h2>卸载</h2>
+  <p>把 App 从「应用程序」拖进废纸篓即可。配置保留在 <code>~/Library/Application Support/FixInfo/</code> 和 <code>~/Library/Preferences/com.hkc.FixInfo.plist</code>，想彻底清干净就一起删掉，或者用仓库里的 <code>scripts/uninstall.sh</code>。</p>
+
+  <p class="navlinks"><a href="../">返回首页</a><a href="../providers/">模型接入</a><a href="../faq/">常见问题</a></p>
+</main>
+
+<footer>
+  <div class="wrap">FixInfo · 免费开源的 macOS 菜单栏 AI 文本修正工具 · <a href="https://github.com/h-k-c/fixinfo">GitHub</a></div>
+</footer>
+
+</body>
+</html>

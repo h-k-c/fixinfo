@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixInfo 常见问题：权限、401 报错、快捷键冲突、Key 存放位置</title>
+<meta name="description" content="FixInfo 使用中的常见问题：辅助功能权限怎么给、测试连接返回 401 / Invalid token 怎么办、快捷键没反应、支持哪些模型、文本会不会被上传、配置存在哪里、重装要不要重新配置。">
+<meta name="keywords" content="FixInfo 权限,辅助功能 授权 无效,Invalid token,401 报错,快捷键不生效,macOS 菜单栏工具 FAQ">
+<link rel="canonical" href="https://h-k-c.github.io/fixinfo/faq/">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="article">
+<meta property="og:title" content="FixInfo 常见问题">
+<meta property="og:description" content="权限、报错、快捷键、配置存放位置，一次说清。">
+<meta property="og:url" content="https://h-k-c.github.io/fixinfo/faq/">
+<meta property="og:locale" content="zh_CN">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✨</text></svg>">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type":"Question","name":"按快捷键没有反应怎么办？","acceptedAnswer":{"@type":"Answer","text":"九成是辅助功能权限没生效。先确认系统设置里 FixInfo 的开关是打开的，然后完全退出 App（菜单栏图标 → 退出 FixInfo）再重新打开。如果系统设置里那条授权对应的是旧版本的 App，先移除再重新授权。"}},
+    {"@type":"Question","name":"测试连接返回 401 或 Invalid token 是什么意思？","acceptedAnswer":{"@type":"Answer","text":"说明地址已经连通，但 Key 不对或者没有该模型的权限。检查 Key 是否复制完整、有没有多余空格、账号是否已开通对应模型。返回 404 通常是 Base URL 层级不对。"}},
+    {"@type":"Question","name":"快捷键和别的软件冲突了怎么办？","acceptedAnswer":{"@type":"Answer","text":"打开设置 → Hotkeys，点录制后按一个新的组合即可，必须包含 ⌘ 或 ⌃。Fix 和 Polish 不能设置为同一个组合。"}},
+    {"@type":"Question","name":"我选中的文字会被上传吗？","acceptedAnswer":{"@type":"Answer","text":"只会发送到你自己配置的模型接口。FixInfo 没有中间服务器，不收集任何文本内容。使用 Ollama 或 LM Studio 时数据完全不出本机。"}},
+    {"@type":"Question","name":"API Key 存在哪里？安全吗？","acceptedAnswer":{"@type":"Answer","text":"存在本地文件 ~/Library/Application Support/FixInfo/keys.json，文件权限为 600，只有当前用户可读。不会被写入日志或上传。"}},
+    {"@type":"Question","name":"重装 App 后需要重新配置吗？","acceptedAnswer":{"@type":"Answer","text":"在同一台 Mac 上重装通常不需要，配置文件和 Key 都在用户目录里，删掉 App 不会连带删除。换新机器或抹盘重装系统才需要重新填写。"}},
+    {"@type":"Question","name":"支持 Windows 或 Linux 吗？","acceptedAnswer":{"@type":"Answer","text":"不支持。FixInfo 依赖 macOS 的辅助功能和菜单栏机制，目前只有 macOS 版本，需要 macOS 14.6 及以上。"}},
+    {"@type":"Question","name":"FixInfo 是免费的吗？","acceptedAnswer":{"@type":"Answer","text":"应用本身免费开源，没有内购、没有广告。使用云端模型时按各家 API 的价格计费，使用本地模型则完全免费。"}},
+    {"@type":"Question","name":"为什么结果没有粘回原来的位置？","acceptedAnswer":{"@type":"Answer","text":"粘贴依赖辅助功能权限下的模拟按键。如果目标 App 有额外的安全限制（例如某些密码输入框、远程桌面窗口），粘贴会失败，但结果仍在剪贴板里，可以手动 ⌘V。"}},
+    {"@type":"Question","name":"怎么彻底卸载？","acceptedAnswer":{"@type":"Answer","text":"把 App 拖进废纸篓，再删除 ~/Library/Application Support/FixInfo/ 和 ~/Library/Preferences/com.hkc.FixInfo.plist，最后到系统设置里移除 FixInfo 的权限条目。"}}
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "首页", "item": "https://h-k-c.github.io/fixinfo/" },
+    { "@type": "ListItem", "position": 2, "name": "常见问题", "item": "https://h-k-c.github.io/fixinfo/faq/" }
+  ]
+}
+</script>
+</head>
+<body>
+
+<nav class="crumbs wrap"><a href="../">FixInfo</a> / 常见问题</nav>
+
+<header class="compact">
+  <div class="wrap">
+    <h1>常见问题</h1>
+    <p class="lead">权限、报错、快捷键、数据流向 —— 遇到问题先看这里。</p>
+    <p class="navlinks"><a href="../guide/">使用教程</a><a href="../providers/">模型接入</a></p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h2>权限相关</h2>
+
+  <details open>
+    <summary>按快捷键没有反应怎么办？</summary>
+    <p>九成是辅助功能权限没生效。按顺序排查：</p>
+    <p>1. 系统设置里 FixInfo 的开关是否真的打开了（macOS 26 及以上在「系统与 App 保护覆盖」，旧系统在「隐私与安全性 → 无障碍」）。</p>
+    <p>2. 完全退出 App（菜单栏图标 → 退出 FixInfo）再重新打开。授权变更后必须重启进程才会生效。</p>
+    <p>3. 如果授权条目是你之前手工删过 App 留下的旧签名，系统会认为「这不是同一个 App」。到该条目里点「移除访问权限」，再从 App 引导页重新授权一次。</p>
+  </details>
+
+  <details>
+    <summary>系统设置列表里找不到 FixInfo</summary>
+    <p>打开 FixInfo 引导页点「在 Finder 中显示」，然后把 FixInfo.app 拖进那个列表。也可以先点一次「打开系统设置」，App 会主动触发一次授权请求，条目通常就出现了。</p>
+  </details>
+
+  <h2>接口与报错</h2>
+
+  <details open>
+    <summary>测试连接返回 401 / Invalid token</summary>
+    <p><strong>能返回 401 说明网络是通的</strong>，已经连到服务器了，只是 Key 不被接受。检查：Key 是否复制完整（别带首尾空格）、是否是该服务商的 Key、账号有没有开通这个模型。</p>
+  </details>
+
+  <details>
+    <summary>返回 404 或 Not Found</summary>
+    <p>Base URL 层级不对。填到 <code>/v1</code> 这一层就行，不要自己带 <code>/chat/completions</code>。例如：</p>
+    <pre><code>正确   https://api.deepseek.com/v1
+错误   https://api.deepseek.com/v1/chat/completions
+错误   https://api.deepseek.com</code></pre>
+  </details>
+
+  <details>
+    <summary>公司内网网关是 http 的，能连吗？</summary>
+    <p>能。FixInfo 对 Custom 端点单独处理明文 http，不受系统 ATS 限制。地址、模型名、鉴权方式填对即可；网关只按 IP 放行的话，Key 可以留空。</p>
+  </details>
+
+  <details>
+    <summary>一直转圈没有结果</summary>
+    <p>通常是模型响应慢或请求超时。换一个更小的模型（例如把 32k 换成 8k）试试。按 <code>Esc</code> 可以随时取消，取消后剪贴板会还原。</p>
+  </details>
+
+  <h2>使用相关</h2>
+
+  <details>
+    <summary>快捷键和别的软件冲突了</summary>
+    <p>设置 → Hotkeys，点录制后按一个新组合。必须包含 <code>⌘</code> 或 <code>⌃</code>，且 Fix 与 Polish 不能相同 —— 冲突时会自动还原并给出提示。</p>
+  </details>
+
+  <details>
+    <summary>结果没有粘回原位</summary>
+    <p>目标 App 可能有额外的安全限制（密码框、部分远程桌面窗口、全屏游戏）。这种情况粘贴会失败，但结果仍在剪贴板里，手动 <code>⌘V</code> 即可。</p>
+  </details>
+
+  <details>
+    <summary>一次能处理多少字？</summary>
+    <p>单次建议控制在几百字以内。太长的文本既慢又容易超出模型的上下文窗口，分段处理效果更好。</p>
+  </details>
+
+  <h2>数据与配置</h2>
+
+  <details>
+    <summary>我选中的文字会被上传吗？</summary>
+    <p>只会发送到你配置的那个模型接口。FixInfo 没有中间服务器，不收集、不保存文本。用 Ollama / LM Studio 时数据完全不出本机。</p>
+  </details>
+
+  <details>
+    <summary>API Key 存在哪里？</summary>
+    <p><code>~/Library/Application Support/FixInfo/keys.json</code>，文件权限 600，按 Provider 分开存。不写日志、不上传。</p>
+  </details>
+
+  <details>
+    <summary>重装 App 要重新配置吗？</summary>
+    <p>同一台 Mac 上重装通常不用 —— 配置和 Key 都在用户目录，删掉 App 不会带走。换机器、抹盘重装系统才需要重新填。</p>
+  </details>
+
+  <details>
+    <summary>怎么彻底卸载</summary>
+    <p>删掉 App，再删 <code>~/Library/Application Support/FixInfo/</code> 和 <code>~/Library/Preferences/com.hkc.FixInfo.plist</code>，最后到系统设置里移除权限条目。仓库里的 <code>scripts/uninstall.sh</code> 可以一次做完。</p>
+  </details>
+
+  <h2>其他</h2>
+
+  <details>
+    <summary>支持 Windows 或 Linux 吗？</summary>
+    <p>不支持。FixInfo 依赖 macOS 的辅助功能与菜单栏机制，只有 macOS 版，需要 14.6 及以上。</p>
+  </details>
+
+  <details>
+    <summary>免费吗？</summary>
+    <p>App 免费开源，无内购无广告。云端模型按各家 API 计费，本地模型完全免费。</p>
+  </details>
+
+  <p class="navlinks"><a href="../">返回首页</a><a href="../guide/">使用教程</a><a href="../providers/">模型接入</a></p>
+</main>
+
+<footer>
+  <div class="wrap">FixInfo · 免费开源的 macOS 菜单栏 AI 文本修正工具 · <a href="https://github.com/h-k-c/fixinfo">GitHub</a></div>
+</footer>
+
+</body>
+</html>
