@@ -201,45 +201,106 @@ final class LoadingOverlay {
 struct LoadingView: View {
     @State private var rotation: Double = 0
     @State private var appear = false
+    @State private var breathe = false
 
     private let accent = Color(red: 0.29, green: 0.68, blue: 0.48)
+    private let corner: CGFloat = 18
 
     var body: some View {
-        ZStack {
-            // 磨砂玻璃底
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.7)
+        container
+            .frame(width: 56, height: 56)
+            .scaleEffect(appear ? 1 : 0.88)
+            .opacity(appear ? 1 : 0)
+            .accessibilityLabel("正在处理")
+            .onAppear(perform: start)
+    }
 
-            // 转圈
-            Circle()
-                .stroke(Color.primary.opacity(0.09), lineWidth: 3)
-                .frame(width: 22, height: 22)
+    // MARK: - 玻璃底（macOS 26 起用系统 Liquid Glass，向下兼容材质）
 
-            Circle()
-                .trim(from: 0, to: 0.7)
-                .stroke(
-                    AngularGradient(
-                        gradient: Gradient(colors: [accent.opacity(0.1), accent]),
-                        center: .center
-                    ),
-                    style: StrokeStyle(lineWidth: 3, lineCap: .round)
+    @ViewBuilder
+    private var container: some View {
+        if #available(macOS 26.0, *) {
+            dial
+                .glassEffect(
+                    .regular.tint(accent.opacity(0.10)),
+                    in: RoundedRectangle(cornerRadius: corner, style: .continuous)
                 )
-                .frame(width: 22, height: 22)
-                .rotationEffect(.degrees(rotation))
+                .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 6)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .fill(.ultraThinMaterial)
+                // 边缘的高光，模拟玻璃折射出的一圈亮边
+                RoundedRectangle(cornerRadius: corner, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [.white.opacity(0.55), .white.opacity(0.10), .white.opacity(0.30)],
+                            startPoint: .topLeading, endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.8
+                    )
+                dial
+            }
+            .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 6)
         }
-        .frame(width: 56, height: 56)
-        .shadow(color: .black.opacity(0.20), radius: 12, x: 0, y: 5)
-        .scaleEffect(appear ? 1 : 0.85)
-        .opacity(appear ? 1 : 0)
-        .onAppear {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) {
-                appear = true
-            }
-            withAnimation(.linear(duration: 0.85).repeatForever(autoreverses: false)) {
-                rotation = 360
-            }
+    }
+
+    // MARK: - 转圈
+
+    private var arcShape: some Shape {
+        Circle().trim(from: 0.02, to: 0.76)
+    }
+
+    private var gradient: AngularGradient {
+        AngularGradient(
+            gradient: Gradient(stops: [
+                .init(color: accent.opacity(0.00), location: 0.00),
+                .init(color: accent.opacity(0.35), location: 0.35),
+                .init(color: accent,               location: 0.90),
+                .init(color: accent,               location: 1.00)
+            ]),
+            center: .center,
+            startAngle: .degrees(0),
+            endAngle: .degrees(280)
+        )
+    }
+
+    private var dial: some View {
+        ZStack {
+            // 轨道
+            Circle()
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 2.5)
+
+            // 外溢的柔光，呼吸式强弱
+            arcShape
+                .stroke(gradient, style: StrokeStyle(lineWidth: 3.2, lineCap: .round))
+                .blur(radius: 3.5)
+                .opacity(breathe ? 0.65 : 0.25)
+
+            // 主弧
+            arcShape
+                .stroke(gradient, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+
+            // 弧头的镜面高光
+            Circle()
+                .trim(from: 0.72, to: 0.765)
+                .stroke(Color.white.opacity(0.85),
+                        style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                .blur(radius: 0.6)
+        }
+        .frame(width: 24, height: 24)
+        .rotationEffect(.degrees(rotation))
+    }
+
+    private func start() {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.72)) {
+            appear = true
+        }
+        withAnimation(.linear(duration: 0.95).repeatForever(autoreverses: false)) {
+            rotation = 360
+        }
+        withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) {
+            breathe = true
         }
     }
 }
